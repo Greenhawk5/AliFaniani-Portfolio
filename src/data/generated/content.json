@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "exportedAt": "2026-11-22T18:27:42.979Z",
+  "exportedAt": "2026-12-01T21:53:38.726Z",
   "projects": [
     {
       "slug": "buckshot-tracker",
@@ -292,6 +292,133 @@
       ],
       "repository": "https://github.com/Greenhawk5/HAWKLYX",
       "demo": "https://cafebazaar.ir/app/ir.alifaniani.hawklyx"
+    },
+    {
+      "slug": "jetrush",
+      "title": "JetRush",
+      "shortName": "JR",
+      "subtitle": "A Server-Verified HTML5 Endless Runner Powered by Edge Computing",
+      "shortDescription": "An independent HTML5 arcade endless runner featuring deterministic gameplay physics, server-verified score submissions, global leaderboards, an in-game economy, interactive vehicles, and AI-powered daily challenges, built with JavaScript, ArvanCloud Edge Computing, and Cloudflare D1.",
+      "overview": "JetRush is an independent, clean-room arcade endless runner inspired by the jetpack-powered action genre. Built from the ground up with HTML5 Canvas 2D and the Web Audio API, the game combines responsive gameplay, procedural obstacle generation, deterministic physics, and a persistent multiplayer-style competitive infrastructure. Its core architecture features a shared 60 Hz simulation engine that runs both in the browser and on ArvanCloud Edge, allowing every submitted gameplay replay to be independently re-simulated and verified before scores, rewards, and leaderboard records are accepted. The platform also includes a persistent player identity system, global and daily leaderboards, an expandable cosmetic economy, interactive vehicles, deterministic power-ups, promotional code redemption, bilingual Persian and English interfaces, and AI-generated daily missions through ArvanCloud AI Gateway. Cloudflare D1 provides persistent storage, while ArvanCloud Edge Computing handles gameplay delivery, API execution, authentication, and server-side score verification. JetRush demonstrates how a lightweight browser game can evolve into a secure, scalable, and feature-rich gaming platform without relying on a conventional application server.",
+      "category": "Game · Web · Edge Computing",
+      "year": 2026,
+      "banner": "https://media.alifaniani.ir/media/project/mx5812ff-24dc7b47-github-banner.png",
+      "screenshots": [
+        {
+          "src": "https://media.alifaniani.ir/media/project/mx5822ld-f4a99771-01-desktop-menu-en.png",
+          "caption": "Desktop Menu EN"
+        },
+        {
+          "src": "https://media.alifaniani.ir/media/project/mx5822tx-f0cfe145-02-desktop-menu-fa.png",
+          "caption": "Desktop Menu FA"
+        },
+        {
+          "src": "https://media.alifaniani.ir/media/project/mx58232p-27d10c07-03-cosmetic-shop.png",
+          "caption": "Cosmetic Shop"
+        },
+        {
+          "src": "https://media.alifaniani.ir/media/project/mx58223o-039d4638-04-gameplay-action.png",
+          "caption": "Gameplay Action"
+        },
+        {
+          "src": "https://media.alifaniani.ir/media/project/mx5822ce-d5c624b1-05-mobile-portrait.png",
+          "caption": "Mobile Portrait"
+        }
+      ],
+      "technologies": [
+        "JavaScript ES2022",
+        "HTML5",
+        "Canvas 2D",
+        "Web Audio API",
+        "ArvanCloud Edge Computing",
+        "Cloudflare Workers",
+        "Cloudflare D1"
+      ],
+      "techGroups": [
+        {
+          "label": "Frontend & Game Engine",
+          "items": [
+            "JavaScript ES2022",
+            "HTML5 Canvas 2D",
+            "Web Audio API",
+            "HTML5 Web Manifest",
+            "Responsive UI",
+            "Bilingual Localization (EN / FA)",
+            "Right-to-Left Rendering"
+          ]
+        },
+        {
+          "label": "Backend & Edge Infrastructure",
+          "items": [
+            "ArvanCloud Edge Computing",
+            "JavaScript Edge Workers",
+            "REST API Architecture",
+            "V8 Isolates",
+            "Web Crypto API",
+            "HMAC-SHA256 Authentication",
+            "Server-Side Replay Verification"
+          ]
+        },
+        {
+          "label": "Database & Persistence",
+          "items": [
+            "Cloudflare D1",
+            "SQLite",
+            "SQL Migrations",
+            "Atomic Database Transactions",
+            "Persistent Player Profiles",
+            "Leaderboard & Economy Storage"
+          ]
+        },
+        {
+          "label": "Build, Testing & Automation",
+          "items": [
+            "Node.js",
+            "esbuild",
+            "Node.js Built-in Test Runner",
+            "Chrome DevTools Protocol",
+            "Headless Browser Testing",
+            "GitHub Actions",
+            "Automated CI Verification"
+          ]
+        },
+        {
+          "label": "AI Integration",
+          "items": [
+            "ArvanCloud AI Gateway",
+            "AI-Generated Daily Challenges",
+            "Schema-Based Output Validation",
+            "Deterministic Fallback Generation"
+          ]
+        }
+      ],
+      "features": [
+        "High-performance HTML5 Canvas 2D endless runner with a fixed 60 Hz deterministic simulation engine",
+        "Procedural obstacle generation, collectible patterns, collision detection, and difficulty scaling",
+        "Three selectable difficulty levels: Cadet, Pilot, and Ace",
+        "Four deterministic gameplay power-ups: Coin Magnet, Energy Shield, Coin Rush, and Time Dilation",
+        "Five interactive vehicle types with dedicated movement mechanics, weapons, and gameplay behaviors",
+        "Server-authoritative gameplay replay verification that independently re-simulates every submitted run",
+        "HMAC-SHA256 signed player identities, authenticated sessions, and tamper-resistant run tokens",
+        "Global, daily, and weekly leaderboards with persistent player rankings",
+        "AI-powered Daily Challenge generation using ArvanCloud AI Gateway with deterministic fallback support",
+        "Virtual coin economy with atomic reward distribution and transaction ledger",
+        "Cosmetic shop featuring character skins, jetpacks, flight trails, environment themes, NPC packs, and victory effects",
+        "Fully localized Persian and English interfaces with dynamic RTL and LTR layout switching",
+        "Responsive desktop and mobile layouts with touch-optimized gameplay controls"
+      ],
+      "architecture": [
+        "The frontend is implemented using native JavaScript ES modules, HTML5 Canvas 2D, and the Web Audio API without third-party runtime dependencies.",
+        "The browser client executes gameplay through a deterministic fixed-step 60 Hz simulation engine.",
+        "ReplayRecorder captures compact gameplay inputs, including initial thrust state and subsequent input toggle ticks, instead of trusting client-reported scores.",
+        "ArvanCloud Edge Computing hosts the application delivery layer, REST API, authentication endpoints, and authoritative gameplay verification services.",
+        "HMAC-SHA256 signed player sessions and gameplay run tokens establish trusted player identity and protect gameplay submissions against unauthorized modification and replay attacks.",
+        "Cloudflare D1, backed by SQLite, stores player profiles, verified runs, leaderboard records, daily challenges, player wallets, cosmetic inventories, loadouts, and promotional code transactions.",
+        "Atomic database batches ensure consistent score persistence, currency rewards, and economy operations without accepting client-controlled balances or item prices.",
+        "The frontend communicates with the Edge backend through authenticated HTTP APIs, while locally persisted pending submissions provide resilience against temporary network or database failures."
+      ],
+      "repository": "https://github.com/Greenhawk5/JetRush",
+      "demo": "https://jet-rush.alifaniani-w4asp.arvanedge.ir"
     },
     {
       "slug": "morsemate",
