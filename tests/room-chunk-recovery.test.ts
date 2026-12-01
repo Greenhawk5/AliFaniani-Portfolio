@@ -164,6 +164,27 @@ describe('Dynamic Import Chunk Recovery', () => {
     expect(observedActiveInsideLoader).toBe(true)
     expect(isManagedChunkLoadActive()).toBe(false)
   })
+
+  it('triggers immediate bounded reload on text/html MIME mismatch without wasting in-memory retries', async () => {
+    let attempts = 0
+    const reload = vi.fn()
+
+    const pending = loadWithChunkRetry(
+      async () => {
+        attempts += 1
+        throw new TypeError(
+          'Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html".'
+        )
+      },
+      { retryDelaysMs: [600, 1500], reload, pathname: '/' }
+    )
+
+    await new Promise((r) => setTimeout(r, 15))
+    expect(attempts).toBe(1)
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(isManagedChunkLoadActive()).toBe(false)
+    void pending
+  })
 })
 
 describe('3D Room Error Classification', () => {

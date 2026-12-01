@@ -118,7 +118,9 @@ async function renderProjectEdgeShell(env, url, slug, project) {
     html = html.replace('</head>', injection)
 
     headers.set('Content-Type', 'text/html; charset=utf-8')
-    headers.set('Cache-Control', 'public, max-age=60, s-maxage=300')
+    headers.set('Cache-Control', 'no-cache, no-store, must-revalidate')
+    headers.set('CDN-Cache-Control', 'no-store')
+    headers.set('Cloudflare-CDN-Cache-Control', 'no-store')
     headers.set('X-Content-Source', 'd1-edge-shell')
 
     return new Response(html, { status: 200, headers })
@@ -208,23 +210,31 @@ export async function onRequest(context) {
     return redirect(url, pathname.replace(/\/+$/, '') || '/', 308)
   }
 
-  // Private routes (e.g. /admin): serve the SPA with noindex — never 404,
-  // never a generated shell, never in any public metadata.
+  // Private routes (e.g. /admin): serve the SPA shell explicitly with noindex
+  // and no-store — never rely on Cloudflare Pages' implicit SPA fallback (which
+  // is disabled by dist/404.html so missing /assets/*.js return real 404s).
   if (PRIVATE_ROUTES.includes(pathname)) {
-    const response = await context.next()
-    const headers = new Headers(response.headers)
+    const shell = await env.ASSETS.fetch(new URL('/index.html', url.origin).toString())
+    const headers = new Headers(shell.headers)
     headers.set('X-Robots-Tag', 'noindex')
-    headers.set('Cache-Control', 'no-store')
-    return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+    headers.set('Cache-Control', 'no-cache, no-store, must-revalidate')
+    headers.set('CDN-Cache-Control', 'no-store')
+    headers.set('Cloudflare-CDN-Cache-Control', 'no-store')
+    return new Response(shell.body, { status: 200, statusText: 'OK', headers })
   }
 
   if (await isValidRoute(pathname, env, url)) {
+    if (pathname === '/') {
+      const rootShell = await env.ASSETS.fetch(new URL('/index.html', url.origin).toString())
+      if (rootShell.status === 200) return rootShell
+    }
+
     const isProjectRoute = pathname.startsWith('/projects/')
     const slug = isProjectRoute ? (pathname.split('/')[2] ?? '') : ''
     const meta = await loadContentMeta(env, url)
 
     // 1. If it's a static route OR a build-time pre-rendered project, serve the static shell
-    if (!isProjectRoute || (meta && meta.projectSlugs.includes(slug))) {
+    if (pathname !== '/' && (!isProjectRoute || (meta && meta.projectSlugs.includes(slug)))) {
       const shell = await env.ASSETS.fetch(new URL(pathname + '.html', url.origin).toString())
       if (shell.status === 200) return shell
     }
@@ -246,6 +256,15 @@ export async function onRequest(context) {
       }
     }
 
+    // Explicit SPA shell fallback for valid routes when no dedicated HTML shell exists.
+    const fallbackShell = await env.ASSETS.fetch(new URL('/index.html', url.origin).toString())
+    if (fallbackShell.status === 200) {
+      const headers = new Headers(fallbackShell.headers)
+      headers.set('Cache-Control', 'no-cache, no-store, must-revalidate')
+      headers.set('CDN-Cache-Control', 'no-store')
+      headers.set('Cloudflare-CDN-Cache-Control', 'no-store')
+      return new Response(fallbackShell.body, { status: 200, statusText: 'OK', headers })
+    }
     return context.next()
   }
 
@@ -255,5 +274,8 @@ export async function onRequest(context) {
   const shell = await env.ASSETS.fetch(new URL('/index.html', url.origin).toString())
   const headers = new Headers(shell.headers)
   headers.set('X-Robots-Tag', 'noindex')
+  headers.set('Cache-Control', 'no-cache, no-store, must-revalidate')
+  headers.set('CDN-Cache-Control', 'no-store')
+  headers.set('Cloudflare-CDN-Cache-Control', 'no-store')
   return new Response(shell.body, { status: 404, statusText: 'Not Found', headers })
 }

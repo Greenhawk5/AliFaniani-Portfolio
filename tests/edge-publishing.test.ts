@@ -123,6 +123,8 @@ describe('Decoupled Edge Publishing & SEO (v2.2.0 Phase 4)', () => {
     const res = await (middlewareHandler as any)(ctx)
     expect(res.status).toBe(200)
     expect(res.headers.get('X-Content-Source')).toBe('d1-edge-shell')
+    expect(res.headers.get('Cache-Control')).toContain('no-store')
+    expect(res.headers.get('CDN-Cache-Control')).toBe('no-store')
     const html = await res.text()
 
     expect(html).toContain('<title>Hawklyx Platform | Ali Faniani</title>')
@@ -159,6 +161,7 @@ describe('Decoupled Edge Publishing & SEO (v2.2.0 Phase 4)', () => {
     const res = await (middlewareHandler as any)(ctx)
     expect(res.status).toBe(404)
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex')
+    expect(res.headers.get('Cache-Control')).toContain('no-store')
   })
 
   it('returns 404 with X-Robots-Tag: noindex for archived projects', async () => {
@@ -187,6 +190,7 @@ describe('Decoupled Edge Publishing & SEO (v2.2.0 Phase 4)', () => {
     const res = await (middlewareHandler as any)(ctx)
     expect(res.status).toBe(404)
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex')
+    expect(res.headers.get('Cache-Control')).toContain('no-store')
   })
 
   it('returns 404 with X-Robots-Tag: noindex for unknown slug', async () => {
@@ -200,6 +204,39 @@ describe('Decoupled Edge Publishing & SEO (v2.2.0 Phase 4)', () => {
     const res = await (middlewareHandler as any)(ctx)
     expect(res.status).toBe(404)
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex')
+    expect(res.headers.get('Cache-Control')).toContain('no-store')
+  })
+
+  it('serves /admin explicitly from /index.html with 200, noindex, and no-store even when static 404.html disables SPA fallback', async () => {
+    const req = new Request('https://alifaniani.ir/admin')
+    const ctx = {
+      request: req,
+      env,
+      // Simulate Cloudflare Pages returning 404 from context.next() when dist/404.html exists
+      next: () => new Response('Not Found', { status: 404 }),
+    }
+
+    const res = await (middlewareHandler as any)(ctx)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex')
+    expect(res.headers.get('Cache-Control')).toContain('no-store')
+    expect(res.headers.get('CDN-Cache-Control')).toBe('no-store')
+    const html = await res.text()
+    expect(html).toContain('<div id="root"></div>')
+  })
+
+  it('serves / explicitly from /index.html with 200', async () => {
+    const req = new Request('https://alifaniani.ir/')
+    const ctx = {
+      request: req,
+      env,
+      next: () => new Response('Not Found', { status: 404 }),
+    }
+
+    const res = await (middlewareHandler as any)(ctx)
+    expect(res.status).toBe(200)
+    const html = await res.text()
+    expect(html).toContain('<div id="root"></div>')
   })
 
   it('dynamic sitemap merges newly published D1 project', async () => {

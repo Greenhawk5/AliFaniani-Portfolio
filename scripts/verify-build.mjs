@@ -23,7 +23,7 @@ const check = (ok, message) => {
   if (!ok) failures.push(message)
 }
 
-/* 1 — _routes.json */
+/* 1 — _routes.json & 404.html (prevents SPA HTML fallback on missing /assets/*.js) */
 const routesPath = join(dist, '_routes.json')
 check(existsSync(routesPath), '_routes.json present in dist')
 if (existsSync(routesPath)) {
@@ -33,6 +33,8 @@ if (existsSync(routesPath)) {
     '_routes.json excludes static assets from Function invocation'
   )
 }
+const static404Path = join(dist, '404.html')
+check(existsSync(static404Path), '404.html present in dist (disables Cloudflare Pages 200 HTML fallback on missing /assets/*)')
 
 /* 2 — _content_meta.json consistency */
 const metaPath = join(dist, '_content_meta.json')
@@ -91,7 +93,38 @@ for (const chunk of jsChunks) {
 check(jsChunks.length > 0, `scanned ${jsChunks.length} public JS chunks for secrets/admin markers`)
 check(zodHits.length === 0, `no zod runtime in public chunks${zodHits.length ? ' — ' + zodHits.join('; ') : ''}`)
 
-/* 5 — sitemap */
+/* 5 — HTML asset reference integrity */
+function collectHtmlFiles(dir) {
+  let out = []
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry)
+    if (statSync(full).isDirectory()) {
+      out = out.concat(collectHtmlFiles(full))
+    } else if (entry.endsWith('.html')) {
+      out.push(full)
+    }
+  }
+  return out
+}
+const htmlFiles = collectHtmlFiles(dist)
+const missingHtmlAssets = []
+let checkedHtmlAssetRefs = 0
+for (const htmlFile of htmlFiles) {
+  const html = readFileSync(htmlFile, 'utf8')
+  for (const match of html.matchAll(/(?:src|href)=["'](\/assets\/[^"']+)["']/g)) {
+    checkedHtmlAssetRefs++
+    const assetRel = match[1].replace(/^\//, '')
+    if (!existsSync(join(dist, assetRel))) {
+      missingHtmlAssets.push(`${htmlFile.replace(dist, 'dist')} -> ${match[1]}`)
+    }
+  }
+}
+check(
+  missingHtmlAssets.length === 0,
+  `all ${checkedHtmlAssetRefs} HTML /assets/* refs across ${htmlFiles.length} HTML files exist in dist${missingHtmlAssets.length ? ' — missing: ' + missingHtmlAssets.slice(0, 3).join(', ') : ''}`
+)
+
+/* 6 — sitemap */
 const sitemap = existsSync(join(dist, 'sitemap.xml')) ? readFileSync(join(dist, 'sitemap.xml'), 'utf8') : ''
 check(sitemap.includes('<urlset'), 'sitemap.xml present')
 if (existsSync(resolve(root, 'src/data/generated/content.json'))) {

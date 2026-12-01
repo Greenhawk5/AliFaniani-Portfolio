@@ -27,6 +27,11 @@ export class ChunkLoadError extends Error {
   }
 }
 
+export function isMimeTypeMismatchFailure(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return /mime type of ['"]text\/html/i.test(message)
+}
+
 export function isDynamicImportFailure(error: unknown): boolean {
   if (error instanceof ChunkLoadError) return true
   const message = error instanceof Error ? error.message : String(error)
@@ -162,6 +167,11 @@ export async function loadWithChunkRetry<T>(
           throw error
         }
         lastError = error
+        // A text/html MIME response cannot self-heal via in-memory retry of the
+        // same stale URL — break immediately to trigger a fresh HTML reload.
+        if (isMimeTypeMismatchFailure(error)) {
+          break
+        }
         if (attempt < delays.length) {
           await sleep(delays[attempt])
         }
