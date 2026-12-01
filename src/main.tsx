@@ -2,15 +2,23 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import './styles/index.css'
-import { recoverFromChunkFailure } from './app/lazyWithRecovery'
+import {
+  canAttemptReloadRecovery,
+  isManagedChunkLoadActive,
+  markReloadRecoveryAttempted,
+  recoverFromChunkFailure,
+  stripDeployRefreshParam,
+} from './app/lazyWithRecovery'
 
-// Vite can reject a module preload before React.lazy receives the error.
-// Handle that phase as well so stale deployment graphs recover consistently.
+stripDeployRefreshParam()
+
+// Let loadWithChunkRetry handle in-memory retries first for managed lazy imports.
+// Only trigger direct preload recovery for unmanaged Vite module preload errors.
 window.addEventListener('vite:preloadError', (event) => {
-  event.preventDefault()
-  const recoveryKey = 'portfolio:chunk-recovery'
-  if (!sessionStorage.getItem(recoveryKey)) {
-    sessionStorage.setItem(recoveryKey, '1')
+  if (isManagedChunkLoadActive()) return
+  if (canAttemptReloadRecovery()) {
+    event.preventDefault()
+    markReloadRecoveryAttempted()
     recoverFromChunkFailure()
   }
 })

@@ -1,5 +1,5 @@
-import { Suspense } from 'react'
-import { ErrorBoundary as RBErrorBoundary } from 'react-error-boundary'
+import { useEffect, useState, type ComponentType } from 'react'
+import { ErrorBoundary as RBErrorBoundary, type FallbackProps } from 'react-error-boundary'
 import { Link } from 'react-router-dom'
 import { useDocumentMeta } from '@/hooks/useDocumentMeta'
 import { useJsonLd } from '@/hooks/useJsonLd'
@@ -11,16 +11,58 @@ import { LoadingVeil } from '@/components/room/LoadingVeil'
 import { RoomOverlay } from '@/components/room/RoomOverlay'
 import { RoomContentLayer } from '@/components/room/RoomContentLayer'
 import { ArrowRightIcon } from '@/components/ui/icons'
-import { lazyWithChunkRecovery } from '@/app/lazyWithRecovery'
-
-const Scene = lazyWithChunkRecovery(() => import('@/components/three/Scene'))
+import { clearChunkRecoveryFlag, loadWithChunkRetry } from '@/app/lazyWithRecovery'
+import {
+  classifyRoomError,
+  isWebGLAvailable,
+  ROOM_ERROR_COPY,
+} from '@/components/room/roomError'
 
 /**
- * Fallback shown when the Three.js scene fails to load or render (e.g. WebGL
- * unavailable, GPU blocked). The room must never be a dead end: visitors get
- * identity, an explanation and real navigation instead of a bare error.
+ * Loads the code-split 3D Scene bundle with bounded network retries and
+ * cleanly supports in-place retry without hitting React.lazy's permanent
+ * rejected-promise cache.
  */
-function RoomErrorFallback({ resetErrorBoundary }: { resetErrorBoundary: () => void }) {
+function SceneLoader() {
+  const [sceneMod, setSceneMod] = useState<{ Component: ComponentType } | null>(null)
+  const [loadError, setLoadError] = useState<unknown>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    loadWithChunkRetry(() => import('@/components/three/Scene'))
+      .then((mod) => {
+        if (!cancelled) {
+          setSceneMod({ Component: mod.default })
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setLoadError(error)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  if (loadError) {
+    throw loadError
+  }
+
+  if (!sceneMod) return null
+  const SceneComponent = sceneMod.Component
+  return <SceneComponent />
+}
+
+/**
+ * Fallback shown when the Three.js scene fails to download or initialize.
+ * Distinguishes chunk-download failures, WebGL unavailability, and scene
+ * initialization failures while keeping the rest of the portfolio navigable.
+ */
+function RoomErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
+  const kind = classifyRoomError(error, isWebGLAvailable())
+  const copy = ROOM_ERROR_COPY[kind]
+
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 overflow-y-auto bg-void p-8 text-center">
       <span className="flex h-12 w-12 items-center justify-center">
@@ -32,13 +74,15 @@ function RoomErrorFallback({ resetErrorBoundary }: { resetErrorBoundary: () => v
         </h1>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-mist">{SITE.tagline}</p>
       </div>
-      <p className="font-mono text-sm text-danger">
-        Interactive 3D portfolio experience unavailable.
-      </p>
-      <p className="max-w-md text-sm leading-relaxed text-mist">
-        Your browser or device could not render the 3D room — but the full
-        portfolio works without it.
-      </p>
+      <div className="space-y-1.5">
+        <p className="font-mono text-sm text-danger">
+          Interactive 3D portfolio experience unavailable.
+        </p>
+        {kind !== 'unexpected' && (
+          <p className="font-mono text-xs text-mist/90">{copy.statusLabel}</p>
+        )}
+      </div>
+      <p className="max-w-md text-sm leading-relaxed text-mist">{copy.description}</p>
       <nav aria-label="Site navigation" className="flex flex-wrap items-center justify-center gap-3">
         <Link
           to="/about"
@@ -71,17 +115,30 @@ function RoomErrorFallback({ resetErrorBoundary }: { resetErrorBoundary: () => v
           </Link>
         ))}
       </nav>
-      <button
-        onClick={resetErrorBoundary}
-        className="cursor-pointer text-xs text-mist underline underline-offset-4 transition-colors hover:text-frost"
-      >
-        Try the 3D room again
-      </button>
+      <div className="flex flex-wrap items-center justify-center gap-4">
+        <button
+          onClick={resetErrorBoundary}
+          className="cursor-pointer text-xs text-accent underline underline-offset-4 transition-colors hover:text-frost"
+        >
+          {copy.primaryAction}
+        </button>
+        <button
+          onClick={() => {
+            clearChunkRecoveryFlag()
+            window.location.reload()
+          }}
+          className="cursor-pointer text-xs text-mist underline underline-offset-4 transition-colors hover:text-frost"
+        >
+          Reload page
+        </button>
+      </div>
     </div>
   )
 }
 
 export default function Room() {
+  const [retryCount, setRetryCount] = useState(0)
+
   useDocumentMeta(ROOM_META)
 
   // WebPage schema for the room experience — references the site-wide
@@ -99,10 +156,18 @@ export default function Room() {
 
   return (
     <div className="relative h-dvh w-full overflow-hidden touch-none select-none overscroll-none">
-      <RBErrorBoundary FallbackComponent={RoomErrorFallback} onReset={() => window.location.reload()}>
-        <Suspense fallback={null}>
-          <Scene />
-        </Suspense>
+      <RBErrorBoundary
+        FallbackComponent={RoomErrorFallback}
+        onError={(error) => {
+          const kind = classifyRoomError(error)
+          console.error(`[Room] 3D room fallback triggered (${kind}):`, error)
+        }}
+        onReset={() => {
+          clearChunkRecoveryFlag()
+          setRetryCount((c) => c + 1)
+        }}
+      >
+        <SceneLoader key={retryCount} />
         <RoomContentLayer />
         <RoomOverlay />
         <LoadingVeil />
