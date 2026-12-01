@@ -16,6 +16,36 @@ export interface PublishSelectedTarget {
   key: string
 }
 
+export type DeployStatus =
+  | 'idle'
+  | 'database_published'
+  | 'snapshot_generating'
+  | 'github_syncing'
+  | 'deployment_queued'
+  | 'building'
+  | 'deploying'
+  | 'deployed'
+  | 'failed'
+  | 'pending_sync'
+  | 'sync_dispatch_failed'
+  | 'queued'
+  | 'trigger_failed'
+
+const IN_FLIGHT_DEPLOY_STATUSES: ReadonlySet<string> = new Set([
+  'database_published',
+  'snapshot_generating',
+  'pending_sync',
+  'github_syncing',
+  'deployment_queued',
+  'queued',
+  'building',
+  'deploying',
+])
+
+export function isInFlightDeployStatus(status: DeployStatus | null | undefined): boolean {
+  return Boolean(status && IN_FLIGHT_DEPLOY_STATUSES.has(status))
+}
+
 export interface PublishResult {
   ok: boolean
   operationId?: string
@@ -29,8 +59,11 @@ export interface PublishResult {
       | 'idle'
       | 'github_syncing'
       | 'deployment_queued'
+      | 'building'
+      | 'deploying'
       | 'deployed'
       | 'failed'
+      | 'sync_dispatch_failed'
     reason?: string
     note?: string
   }
@@ -89,20 +122,11 @@ export async function retrySnapshotSync(): Promise<PublishResult> {
 }
 
 export interface DeployStateInfo {
-  status:
-    | 'idle'
-    | 'database_published'
-    | 'snapshot_generating'
-    | 'github_syncing'
-    | 'deployment_queued'
-    | 'deployed'
-    | 'failed'
-    | 'pending_sync'
-    | 'sync_dispatch_failed'
-    | 'queued'
-    | 'trigger_failed'
-    | null
+  status: DeployStatus | null
   requestedAt: string | null
+  publishedAt?: string
+  updatedAt?: string
+  syncCompletedAt?: string
   completedAt?: string
   operationId?: string
   targetCount?: number
@@ -110,12 +134,22 @@ export interface DeployStateInfo {
   commitSha?: string
   lastError?: string
   currentStep?: number
+  failedStep?: number
   stepMessage?: string
   workflowRunUrl?: string
+  deploymentId?: string
+  deploymentUrl?: string
+  verifiedSource?: 'cloudflare_api' | 'github_check_run' | 'live_assets'
 }
 
 export async function fetchDeployState(): Promise<DeployStateInfo> {
   const response = await fetch('/api/admin/deploy-state', { credentials: 'same-origin' })
-  if (!response.ok) return { status: null, requestedAt: null }
+  if (!response.ok) {
+    const err = new Error(`Deployment status check failed (HTTP ${response.status}).`) as Error & {
+      status?: number
+    }
+    err.status = response.status
+    throw err
+  }
   return (await response.json()) as DeployStateInfo
 }

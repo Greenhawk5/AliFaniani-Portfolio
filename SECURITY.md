@@ -27,7 +27,7 @@ Only the latest version deployed to production (`main` branch) is supported.
   send email, consume quotas, or attempt logins. Validate against a local
   runtime instead (`npx wrangler pages dev dist` with a local `.dev.vars`).
 
-## Security model (v2.5.0)
+## Security model (v2.5.2)
 
 ### Authentication & Session Lifecycle
 
@@ -98,7 +98,8 @@ Only the latest version deployed to production (`main` branch) is supported.
 ### Zero-Trust Secrets Architecture
 
 - `ADMIN_PASSWORD`, `TURNSTILE_SECRET`, `GITHUB_SYNC_TOKEN`, `RESEND_API_KEY`,
-  and `DEPLOY_HOOK_URL` reside exclusively in Cloudflare Pages Secrets.
+  `DEPLOY_HOOK_URL`, and optional `CLOUDFLARE_API_TOKEN` /
+  `CLOUDFLARE_PAGES_API_TOKEN` reside exclusively in Cloudflare Pages Secrets.
 - Automated build verification ensures that no secret names or values ever
   leak into public client bundles.
 - The system health endpoint exposes strictly boolean configuration indicators

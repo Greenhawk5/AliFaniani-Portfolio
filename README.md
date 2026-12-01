@@ -17,7 +17,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/status-v2.5.0-39ff8b?style=for-the-badge&labelColor=05060a" alt="Version 2.5.0" />
+  <img src="https://img.shields.io/badge/status-v2.5.2-39ff8b?style=for-the-badge&labelColor=05060a" alt="Version 2.5.2" />
   <img src="https://img.shields.io/badge/license-proprietary-9CA3AF?style=for-the-badge&labelColor=05060a" alt="Proprietary license" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript strict" />
@@ -177,7 +177,7 @@ The project is built around a dual-experience architecture:
 
 ---
 
-## ✦ Key Highlights (v2.5.0)
+## ✦ Key Highlights (v2.5.2)
 
 | Feature | Architecture & Implementation |
 |---|---|
@@ -316,7 +316,7 @@ The console is hash-routed across nine specialized management surfaces:
 - **SEO Center (`#/seo`):** Actionable audit dashboard with indexing posture indicators, canonical checks, diagnostic severity checklist, route inspection table, and one-click jump-to-remedy links.
 - **Activity Log (`#/activity`):** Audit trail over `auth_log` with default IP masking, per-session full IP reveal, authoritative edge country (`CF-IPCountry`), and 14-day activity pulse.
 - **Integrations (`#/integrations`):** Real-time status registry across 10 cloud services with observed evidence, failure consequences, and visual publishing architecture.
-- **Settings (`#/settings`):** 5-domain categorized settings (*Account & Session*, *Application & Build*, *Content & Publishing*, *Infrastructure & Bindings*, *Security & Secrets*), copyable version tokens (`v2.5.0`), and safe sign-out workflow.
+- **Settings (`#/settings`):** 5-domain categorized settings (*Account & Session*, *Application & Build*, *Content & Publishing*, *Infrastructure & Bindings*, *Security & Secrets*), copyable version tokens (`v2.5.2`), and safe sign-out workflow.
 
 ---
 
@@ -488,11 +488,11 @@ AliFaniani-Portfolio/
 │   ├── stores/                    # Zustand stores
 │   ├── three/                     # Three.js scene graph, shaders, and camera rig
 │   └── version.ts                 # Authoritative version constant (generated)
-├── tests/                         # Vitest automated test suite (21 test files)
+├── tests/                         # Vitest automated test suite (23 test files)
 ├── CHANGELOG.md                   # Chronological release changelog
 ├── LICENSE                        # Proprietary license agreement
 ├── NOTICE.md                      # Third-party asset attributions (CC BY 4.0)
-├── package.json                   # Project manifest (v2.5.0)
+├── package.json                   # Project manifest (v2.5.2)
 ├── README.md                      # Comprehensive project documentation
 ├── SECURITY.md                    # Vulnerability reporting & security model
 └── wrangler.toml                  # Cloudflare Pages & D1/KV/R2 configuration

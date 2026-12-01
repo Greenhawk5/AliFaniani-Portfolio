@@ -316,7 +316,12 @@ export function OverviewView({ onNavigate: navigate }: { onNavigate: (view: Admi
             }
           />
           <div className="px-4 py-3.5">
-            <DeployStatusLine status={data.deploy?.status ?? null} requestedAt={data.deploy?.requestedAt ?? null} lastError={data.deploy?.lastError} />
+            <DeployStatusLine
+              status={data.deploy?.status ?? null}
+              requestedAt={data.deploy?.requestedAt ?? null}
+              completedAt={data.deploy?.completedAt}
+              lastError={data.deploy?.lastError}
+            />
           </div>
         </AdminCard>
 
@@ -400,15 +405,17 @@ function QuickAction({
 export function DeployStatusLine({
   status,
   requestedAt,
+  completedAt,
   lastError,
 }: {
   status: string | null
   requestedAt: string | null
+  completedAt?: string
   lastError?: string
 }) {
   // Note: 'idle' is the KV representation of "nothing pending" — the deploy
   // endpoint returns status:null for it, so it renders as no activity.
-  if (!status) {
+  if (!status || status === 'idle') {
     return (
       <div className="flex items-start gap-2.5">
         <StatusDot tone="neutral" />
@@ -437,7 +444,12 @@ export function DeployStatusLine({
       </div>
     )
   }
-  if (status === 'pending_sync' || status === 'github_syncing' || status === 'snapshot_generating') {
+  if (
+    status === 'database_published' ||
+    status === 'pending_sync' ||
+    status === 'github_syncing' ||
+    status === 'snapshot_generating'
+  ) {
     return (
       <div className="flex items-start gap-2.5">
         <StatusDot tone="info" />
@@ -461,13 +473,41 @@ export function DeployStatusLine({
       </div>
     )
   }
+  if (status === 'building') {
+    return (
+      <div className="flex items-start gap-2.5">
+        <StatusDot tone="info" />
+        <div>
+          <p className="text-sm text-frost">Deployment building</p>
+          <p className="text-xs text-mist">
+            {relativeTime(requestedAt)} — Cloudflare Pages is building the production bundle.
+          </p>
+        </div>
+      </div>
+    )
+  }
+  if (status === 'deploying') {
+    return (
+      <div className="flex items-start gap-2.5">
+        <StatusDot tone="info" />
+        <div>
+          <p className="text-sm text-frost">Deploying to edge</p>
+          <p className="text-xs text-mist">
+            {relativeTime(requestedAt)} — Publishing build artifacts to Cloudflare Pages.
+          </p>
+        </div>
+      </div>
+    )
+  }
   if (status === 'deployed') {
     return (
       <div className="flex items-start gap-2.5">
         <StatusDot tone="ok" />
         <div>
-          <p className="text-sm text-frost">Live site up to date</p>
-          <p className="text-xs text-mist">{relativeTime(requestedAt)} — published and deployed.</p>
+          <p className="text-sm text-frost">Production live</p>
+          <p className="text-xs text-mist">
+            {relativeTime(completedAt ?? requestedAt)} — verified deployed to Cloudflare Pages.
+          </p>
         </div>
       </div>
     )
@@ -476,8 +516,10 @@ export function DeployStatusLine({
     <div className="flex items-start gap-2.5">
       <StatusDot tone="danger" />
       <div>
-        <p className="text-sm text-frost">Last publish step failed</p>
-        <p className="text-xs text-mist">{relativeTime(requestedAt)} — see Publishing for recovery steps.</p>
+        <p className="text-sm text-frost">Last deployment failed</p>
+        <p className="text-xs text-mist">
+          {relativeTime(completedAt ?? requestedAt)} — {lastError ?? 'see Publishing for recovery steps.'}
+        </p>
       </div>
     </div>
   )

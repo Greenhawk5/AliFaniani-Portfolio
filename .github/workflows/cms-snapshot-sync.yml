@@ -107,11 +107,34 @@ jobs:
       # the workflow (D1 and the pushed snapshot are never rolled back).
       - name: Trigger Cloudflare Pages deploy hook
         run: |
-          status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$CLOUDFLARE_DEPLOY_HOOK_URL")
-          echo "Deploy hook responded with HTTP $status"
+          response=$(curl -sS -w '\n%{http_code}' -X POST "$CLOUDFLARE_DEPLOY_HOOK_URL")
+          status=$(printf '%s\n' "$response" | tail -n1)
+          body=$(printf '%s\n' "$response" | sed '$d')
+          echo "Deploy hook responded with HTTP $status for commit $(git rev-parse --short HEAD)"
           case "$status" in
-            2*) echo "Deployment queued."; ;;
-            *) echo "::error::Deploy hook failed with HTTP $status — deployment NOT queued. Re-run this workflow to retry."; exit 1; ;;
+            2*)
+              if ! DEPLOY_BODY="$body" node -e '
+                const raw = (process.env.DEPLOY_BODY || "").trim();
+                if (!raw) process.exit(0);
+                try {
+                  const data = JSON.parse(raw);
+                  if (data && data.success === false) {
+                    console.error("Deploy hook returned success=false");
+                    process.exit(1);
+                  }
+                  const id = data?.result?.id;
+                  if (typeof id === "string" && id) console.log("Deployment ID:", id);
+                } catch {}
+              '; then
+                echo "::error::Deploy hook rejected the request — deployment NOT queued."
+                exit 1
+              fi
+              echo "Deployment queued."
+              ;;
+            *)
+              echo "::error::Deploy hook failed with HTTP $status — deployment NOT queued. Re-run this workflow to retry."
+              exit 1
+              ;;
           esac
         env:
           CLOUDFLARE_DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}

@@ -13,6 +13,7 @@
 
 import { useMemo, useState } from 'react'
 import { useAdminData } from '../AdminDataProvider'
+import { isInFlightDeployStatus } from '../publishApi'
 import {
   AdminCard,
   CardHeader,
@@ -114,8 +115,9 @@ export function IntegrationsView() {
 
     // 2. GitHub Actions / Snapshot Synchronization
     const syncStatus = deploy?.status
-    const isSyncFailed = syncStatus === 'sync_dispatch_failed' || syncStatus === 'trigger_failed'
-    const isSyncRunning = syncStatus === 'pending_sync' || syncStatus === 'queued'
+    const isSyncFailed =
+      syncStatus === 'sync_dispatch_failed' || syncStatus === 'trigger_failed' || syncStatus === 'failed'
+    const isSyncRunning = isInFlightDeployStatus(syncStatus)
     const isSyncUnconfigured = health?.secrets?.githubSyncConfigured === false || deploy?.lastError === 'not_configured'
 
     list.push({

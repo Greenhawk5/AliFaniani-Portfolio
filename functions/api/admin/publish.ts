@@ -28,7 +28,7 @@ import type { AdminEnv } from '../../lib/auth-env'
 import { jsonResponse, unauthorizedResponse, badRequestResponse, clientIp } from '../../lib/http'
 import { requireMutationAuth } from '../../lib/session-auth'
 import { preparePublish, ValidationError, type SelectedTarget } from '../../lib/publish'
-import { recordDeployState } from '../../lib/deploy-state'
+import { appendDeployHistory, readDeployState, recordDeployState } from '../../lib/deploy-state'
 import { dispatchSnapshotSync, dispatchSyncReason } from '../../lib/github-sync'
 import { logAuthEvent, requestCountry } from '../../lib/auth-log'
 import { createNotification } from '../../lib/notifications'
@@ -63,15 +63,35 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   // Handle retry_sync action
   if (body.action === 'retry_sync') {
     const nowIso = new Date().toISOString()
+    const prevState = await readDeployState(env.RATE_LIMIT)
+    if (prevState?.operationId) {
+      await appendDeployHistory(env.RATE_LIMIT, prevState)
+    }
+    const operationId =
+      prevState?.operationId ??
+      'retry_' + Date.now().toString(36) + '_' + crypto.randomUUID().slice(0, 8)
+    const previousWorkflowRunId = prevState?.workflowRunId ?? prevState?.previousWorkflowRunId
+    const previousDeploymentId = prevState?.deploymentId ?? prevState?.previousDeploymentId
+
     const sync = await dispatchSnapshotSync(env.GITHUB_SYNC_TOKEN, {
       action: 'retry',
+      operation_id: operationId,
       requested_at: nowIso,
     })
     const syncReason = dispatchSyncReason(sync)
     await recordDeployState(env.RATE_LIMIT, {
-      status: sync.ok ? 'github_syncing' : 'sync_dispatch_failed',
+      operationId,
+      status: sync.ok ? 'pending_sync' : 'sync_dispatch_failed',
       requestedAt: nowIso,
+      publishedAt: prevState?.publishedAt ?? prevState?.requestedAt ?? nowIso,
+      updatedAt: nowIso,
+      targets: prevState?.targets,
+      targetCount: prevState?.targetCount,
+      targetSummary: prevState?.targetSummary,
+      previousWorkflowRunId,
+      previousDeploymentId,
       currentStep: sync.ok ? 3 : 2,
+      failedStep: sync.ok ? undefined : 3,
       stepMessage: sync.ok
         ? 'Retrying repository snapshot sync on GitHub Actions...'
         : `Snapshot sync dispatch failed (${syncReason}).`,
@@ -81,10 +101,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       ip,
       country,
       ok: sync.ok,
-      note: `retry: ${syncReason}`,
+      note: `retry: ${operationId} (${syncReason})`,
     })
     return jsonResponse({
       ok: sync.ok,
+      operationId,
       sync: sync.ok ? { status: 'dispatched' } : { status: 'dispatch_failed', reason: syncReason },
       deployment: { status: sync.ok ? 'pending_sync' : 'sync_dispatch_failed' },
     })
@@ -121,10 +142,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   // 3 — validate targets (selective or all)
+  const publishNowIso = new Date().toISOString()
   let plan: Awaited<ReturnType<typeof preparePublish>>['plan']
   let statements: { sql: string; params: unknown[] }[]
   try {
-    const prepared = await preparePublish(env.DB, mediaManifest, body.targets)
+    const prepared = await preparePublish(env.DB, mediaManifest, body.targets, publishNowIso)
     plan = prepared.plan
     statements = prepared.statements as { sql: string; params: unknown[] }[]
   } catch (error) {
@@ -181,21 +203,34 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     changeType: t.record.state === 'draft' ? ('new' as const) : ('updated' as const),
   }))
 
+  const prevState = await readDeployState(env.RATE_LIMIT)
+  if (prevState?.operationId) {
+    await appendDeployHistory(env.RATE_LIMIT, prevState)
+  }
+  const previousWorkflowRunId = prevState?.workflowRunId ?? prevState?.previousWorkflowRunId
+  const previousDeploymentId = prevState?.deploymentId ?? prevState?.previousDeploymentId
+
   const sync = await dispatchSnapshotSync(env.GITHUB_SYNC_TOKEN, {
     operation_id: operationId,
     targets_count: plan.targets.length,
     summary: targetSummary,
   })
   const syncReason = dispatchSyncReason(sync)
+  const stateRecordedAt = new Date().toISOString()
 
   await recordDeployState(env.RATE_LIMIT, {
     operationId,
     status: sync.ok ? 'pending_sync' : 'sync_dispatch_failed',
-    requestedAt: new Date().toISOString(),
+    requestedAt: stateRecordedAt,
+    publishedAt: publishNowIso,
+    updatedAt: stateRecordedAt,
     targetCount: plan.targets.length,
     targetSummary,
     targets: stateTargets,
+    previousWorkflowRunId,
+    previousDeploymentId,
     currentStep: sync.ok ? 3 : 2,
+    failedStep: sync.ok ? undefined : 3,
     stepMessage: sync.ok
       ? 'Selected records promoted to database. Snapshot sync dispatched to GitHub...'
       : 'Selected records promoted to database, but GitHub repository sync dispatch failed.',

@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAdminData } from '../AdminDataProvider'
 import { discardDraft, type ContentListItem, type ContentKind } from '../contentApi'
 import {
+  isInFlightDeployStatus,
   publishSelected,
   retrySnapshotSync,
   type PublishResult,
@@ -33,9 +34,13 @@ import {
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { RocketIcon, CheckIcon, UndoIcon } from '../ui/icons'
-import { ExternalLinkIcon } from '@/components/ui/icons'
+import { ExternalLinkIcon, ResetIcon } from '@/components/ui/icons'
 import { DeployStatusLine } from './OverviewView'
 import { cn } from '@/lib/cn'
+
+const DEPLOY_POLL_INTERVAL_MS = 5_000
+const DEPLOY_POLL_MAX_BACKOFF_MS = 30_000
+const MAX_DEPLOY_POLL_WINDOW_MS = 25 * 60_000
 
 const KIND_LABELS: Record<ContentKind, string> = {
   project: 'Project',
@@ -61,6 +66,7 @@ export function PublishingView() {
   const [confirming, setConfirming] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [retryingSync, setRetryingSync] = useState(false)
+  const [refreshingDeploy, setRefreshingDeploy] = useState(false)
   const [result, setResult] = useState<PublishResult | null>(null)
   const [discardTarget, setDiscardTarget] = useState<ContentListItem | null>(null)
   const [discarding, setDiscarding] = useState(false)
@@ -84,18 +90,66 @@ export function PublishingView() {
       .map((i) => ({ kind: i.kind, key: i.key }))
   }, [draftQueue, unselectedKeys])
 
-  // Poll deploy state every 6 seconds when in-flight
-  const inFlight =
-    data.deploy?.status === 'pending_sync' ||
-    data.deploy?.status === 'github_syncing' ||
-    data.deploy?.status === 'snapshot_generating' ||
-    data.deploy?.status === 'queued'
+  // Poll deploy state with bounded backoff and visibility-change recovery while in-flight
+  const inFlight = isInFlightDeployStatus(data.deploy?.status)
+  const deployOperationId = data.deploy?.operationId ?? null
+  const refreshDeploy = data.refreshDeploy
 
   useEffect(() => {
     if (!inFlight) return
-    const timer = setInterval(() => void data.refreshDeploy(), 6_000)
-    return () => clearInterval(timer)
-  }, [inFlight, data])
+
+    let cancelled = false
+    let timerId: ReturnType<typeof setTimeout> | undefined
+    const startedAt = Date.now()
+    let consecutiveErrors = 0
+
+    const scheduleNext = () => {
+      if (cancelled) return
+      if (Date.now() - startedAt >= MAX_DEPLOY_POLL_WINDOW_MS) return
+      const delay =
+        consecutiveErrors === 0
+          ? DEPLOY_POLL_INTERVAL_MS
+          : Math.min(DEPLOY_POLL_MAX_BACKOFF_MS, DEPLOY_POLL_INTERVAL_MS * Math.pow(2, consecutiveErrors))
+      timerId = setTimeout(() => {
+        void pollOnce()
+      }, delay)
+    }
+
+    const pollOnce = async () => {
+      if (cancelled) return
+      const ok = await refreshDeploy()
+      if (cancelled) return
+      consecutiveErrors = ok ? 0 : Math.min(consecutiveErrors + 1, 4)
+      scheduleNext()
+    }
+
+    const handleVisibilityChange = () => {
+      if (cancelled || document.visibilityState !== 'visible') return
+      if (timerId !== undefined) {
+        clearTimeout(timerId)
+        timerId = undefined
+      }
+      void pollOnce()
+    }
+
+    scheduleNext()
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      cancelled = true
+      if (timerId !== undefined) clearTimeout(timerId)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [inFlight, deployOperationId, refreshDeploy])
+
+  const doRefreshDeploy = async () => {
+    setRefreshingDeploy(true)
+    try {
+      await data.refreshDeploy()
+    } finally {
+      setRefreshingDeploy(false)
+    }
+  }
 
   const toggleSelect = (id: string) => {
     setUnselectedKeys((prev) => {
@@ -191,18 +245,49 @@ export function PublishingView() {
   const selectedCount = selectedTargets.length
 
   const currentDeploy = data.deploy
+  const deployStatus = currentDeploy?.status ?? null
+  const isDeployFailed =
+    deployStatus === 'failed' ||
+    deployStatus === 'sync_dispatch_failed' ||
+    deployStatus === 'trigger_failed'
+  const failedStepNumber = isDeployFailed
+    ? (currentDeploy?.failedStep ?? (deployStatus === 'sync_dispatch_failed' ? 3 : 4))
+    : 0
 
   // Stage calculation for visual progress tracker (1: D1, 2: Snapshot, 3: Sync, 4: Pages Build, 5: Live)
   const activeStep = useMemo(() => {
-    if (!currentDeploy || !currentDeploy.status || currentDeploy.status === 'idle') return 0
-    if (currentDeploy.status === 'database_published') return 1
-    if (currentDeploy.status === 'snapshot_generating') return 2
-    if (currentDeploy.status === 'pending_sync' || currentDeploy.status === 'github_syncing') return 3
-    if (currentDeploy.status === 'queued' || currentDeploy.status === 'deployment_queued') return 4
-    if (currentDeploy.status === 'deployed') return 5
-    if (currentDeploy.status === 'failed' || currentDeploy.status === 'sync_dispatch_failed') return 3
+    if (!deployStatus || deployStatus === 'idle') return 0
+    if (deployStatus === 'database_published') return 1
+    if (deployStatus === 'snapshot_generating') return 2
+    if (
+      deployStatus === 'pending_sync' ||
+      deployStatus === 'github_syncing' ||
+      deployStatus === 'sync_dispatch_failed'
+    ) {
+      return 3
+    }
+    if (
+      deployStatus === 'queued' ||
+      deployStatus === 'deployment_queued' ||
+      deployStatus === 'building' ||
+      deployStatus === 'deploying' ||
+      deployStatus === 'trigger_failed'
+    ) {
+      return 4
+    }
+    if (deployStatus === 'deployed') return 5
+    if (deployStatus === 'failed') return failedStepNumber || 4
     return 0
-  }, [currentDeploy])
+  }, [deployStatus, failedStepNumber])
+
+  const pagesBuildDesc = useMemo(() => {
+    if (isDeployFailed && failedStepNumber === 4) return 'Build Failed'
+    if (deployStatus === 'building') return 'Building Bundle'
+    if (deployStatus === 'deploying') return 'Deploying to Edge'
+    if (deployStatus === 'deployed') return 'Build & Deploy OK'
+    if (deployStatus === 'deployment_queued' || deployStatus === 'queued') return 'Cloudflare Queued'
+    return 'Cloudflare Pages'
+  }, [deployStatus, isDeployFailed, failedStepNumber])
 
   return (
     <div className="space-y-6">
@@ -220,46 +305,77 @@ export function PublishingView() {
         <CardHeader
           title="Deployment status"
           action={
-            (currentDeploy?.status === 'failed' ||
-              currentDeploy?.status === 'sync_dispatch_failed' ||
-              currentDeploy?.lastError) && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void doRetrySync()}
-                disabled={retryingSync}
-                className="gap-1.5 border-accent/40 text-accent hover:bg-accent/10"
-              >
-                {retryingSync ? <Spinner className="h-3 w-3" /> : <UndoIcon className="h-3 w-3" />}
-                Retry Snapshot Sync
-              </Button>
-            )
+            <div className="flex flex-wrap items-center gap-2">
+              {deployStatus && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void doRefreshDeploy()}
+                  disabled={refreshingDeploy}
+                  className="gap-1.5 text-mist hover:text-frost"
+                >
+                  {refreshingDeploy ? <Spinner className="h-3 w-3" /> : <ResetIcon className="h-3 w-3" />}
+                  Refresh
+                </Button>
+              )}
+              {(isDeployFailed || currentDeploy?.lastError) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void doRetrySync()}
+                  disabled={retryingSync}
+                  className="gap-1.5 border-accent/40 text-accent hover:bg-accent/10"
+                >
+                  {retryingSync ? <Spinner className="h-3 w-3" /> : <UndoIcon className="h-3 w-3" />}
+                  Retry Snapshot Sync
+                </Button>
+              )}
+            </div>
           }
         />
         <div className="space-y-4 px-4 py-3.5">
           <DeployStatusLine
-            status={currentDeploy?.status ?? null}
+            status={deployStatus}
             requestedAt={currentDeploy?.requestedAt ?? null}
+            completedAt={currentDeploy?.completedAt}
             lastError={currentDeploy?.lastError}
           />
+
+          {data.deployError && (
+            <AdminNotice kind="warning">
+              {data.deployError} Showing last verified state while retrying automatically.
+            </AdminNotice>
+          )}
 
           {/* 5-step visual pipeline stepper */}
           {activeStep > 0 && (
             <div className="mt-3 rounded-xl border border-edge/60 bg-abyss/60 p-4">
-              <div className="mb-3 flex items-center justify-between text-xs text-mist">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-mist">
                 <span className="font-mono text-[11px] text-accent">
                   Operation: {currentDeploy?.operationId ?? 'CMS Sync'}
                 </span>
-                {currentDeploy?.workflowRunUrl && (
-                  <a
-                    href={currentDeploy.workflowRunUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-accent hover:underline"
-                  >
-                    View GitHub Run <ExternalLinkIcon className="h-3 w-3" />
-                  </a>
-                )}
+                <div className="flex flex-wrap items-center gap-3">
+                  {currentDeploy?.workflowRunUrl && (
+                    <a
+                      href={currentDeploy.workflowRunUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-accent hover:underline"
+                    >
+                      View GitHub Run <ExternalLinkIcon className="h-3 w-3" />
+                    </a>
+                  )}
+                  {currentDeploy?.deploymentUrl && (
+                    <a
+                      href={currentDeploy.deploymentUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-accent hover:underline"
+                    >
+                      View Pages Build <ExternalLinkIcon className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
                 {currentDeploy?.commitSha && (
                   <span className="font-mono text-[10px] text-mist/80">
                     Commit: {currentDeploy.commitSha.slice(0, 7)}
@@ -272,14 +388,14 @@ export function PublishingView() {
                   { step: 1, label: '1. Database', desc: 'Promoted to D1' },
                   { step: 2, label: '2. Snapshot', desc: 'Canonical Export' },
                   { step: 3, label: '3. GitHub Sync', desc: 'Repository Mirror' },
-                  { step: 4, label: '4. Pages Build', desc: 'Cloudflare Queued' },
+                  { step: 4, label: '4. Pages Build', desc: pagesBuildDesc },
                   { step: 5, label: '5. Live Site', desc: 'Production Live' },
                 ].map((s) => {
-                  const isDone = activeStep > s.step || (activeStep === 5 && s.step === 5)
-                  const isCurrent = activeStep === s.step && activeStep < 5
-                  const isFailed =
-                    (currentDeploy?.status === 'failed' || currentDeploy?.status === 'sync_dispatch_failed') &&
-                    s.step === 3
+                  const isFailed = isDeployFailed && s.step === failedStepNumber
+                  const isDone = isDeployFailed
+                    ? s.step < failedStepNumber
+                    : activeStep > s.step || (activeStep === 5 && s.step === 5)
+                  const isCurrent = !isDeployFailed && activeStep === s.step && activeStep < 5
 
                   return (
                     <div

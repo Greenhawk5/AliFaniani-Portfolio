@@ -46,6 +46,7 @@ export interface AdminData {
   items: ContentListItem[] | null
   itemsError: string
   deploy: DeployStateInfo | null
+  deployError: string
   activity: { events: ActivityEvent[]; summary: ActivitySummary } | null
   activityError: string
   notifications: AdminNotification[] | null
@@ -54,7 +55,7 @@ export interface AdminData {
   systemHealthLoading: boolean
   session: SessionState | null
   refreshContent: () => Promise<void>
-  refreshDeploy: () => Promise<void>
+  refreshDeploy: () => Promise<boolean>
   refreshActivity: () => Promise<void>
   refreshNotifications: () => Promise<void>
   refreshSystemHealth: () => Promise<void>
@@ -121,6 +122,7 @@ export function AdminDataProvider({
   const [items, setItems] = useState<ContentListItem[] | null>(null)
   const [itemsError, setItemsError] = useState('')
   const [deploy, setDeploy] = useState<DeployStateInfo | null>(null)
+  const [deployError, setDeployError] = useState('')
   const [activity, setActivity] = useState<{ events: ActivityEvent[]; summary: ActivitySummary } | null>(null)
   const [activityError, setActivityError] = useState('')
   const [notifications, setNotifications] = useState<AdminNotification[] | null>(null)
@@ -154,11 +156,16 @@ export function AdminDataProvider({
     }
   }, [guard])
 
-  const refreshDeploy = useCallback(async () => {
+  const refreshDeploy = useCallback(async (): Promise<boolean> => {
     try {
-      setDeploy(await fetchDeployState())
+      const next = await fetchDeployState()
+      setDeploy(next)
+      setDeployError('')
+      return true
     } catch (e) {
-      guard(e, () => setDeploy({ status: null, requestedAt: null }))
+      // Preserve last known deploy state on transient errors so UI never wipes active status
+      guard(e, setDeployError)
+      return false
     }
   }, [guard])
 
@@ -421,6 +428,7 @@ export function AdminDataProvider({
       items,
       itemsError,
       deploy,
+      deployError,
       activity,
       activityError,
       notifications,
@@ -449,6 +457,7 @@ export function AdminDataProvider({
       items,
       itemsError,
       deploy,
+      deployError,
       activity,
       activityError,
       notifications,

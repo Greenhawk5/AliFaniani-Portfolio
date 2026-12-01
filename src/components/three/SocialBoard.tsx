@@ -2,284 +2,261 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { socialLinks } from '@/data/links'
-import { SOCIAL_ICON_DEFS } from '@/components/ui/socialIconPaths'
 import { env } from '@/three/env'
 import { useUiStore } from '@/stores/uiStore'
+import { useSettingsStore } from '@/stores/settingsStore'
+import {
+  createSocialBoardRenderer,
+  getSocialPlatformTheme,
+} from '@/three/screens/socialBoardScreen'
 import { Interactable } from './Interactable'
 
-const W = 640
-const H = 860
 const SLIDE_DURATION = 5
 const HF_SVG_URL = '/icons/hf-logo-monochrome.svg'
 
 /**
- * Loads the official Hugging Face monochrome SVG and returns one tinted
- * image per slide accent color (the SVG's black fills are replaced via a
- * data-URL string swap, so the existing accent-color system applies without
- * deforming the geometry). Resolves with null if the asset can't load —
- * callers then fall back to the shared path geometry.
+ * Loads the official Hugging Face monochrome SVG tinted with the Hugging Face
+ * platform theme accent color. Returns null if the asset cannot be loaded so
+ * the canvas renderer falls back cleanly to shared vector geometry.
  */
-async function loadHfSvgImages(colors: string[]): Promise<HTMLImageElement[] | null> {
+async function loadTintedHfSvg(color: string): Promise<HTMLImageElement | null> {
   try {
     const response = await fetch(HF_SVG_URL)
+    if (!response.ok) return null
     const svgText = await response.text()
-    return await Promise.all(
-      colors.map(
-        (color) =>
-          new Promise<HTMLImageElement | null>((resolve) => {
-            const tinted = svgText.replace(/fill="black"/g, `fill="${color}"`)
-            const image = new Image()
-            image.onload = () => resolve(image)
-            image.onerror = () => resolve(null)
-            image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(tinted)}`
-          })
-      )
-    ).then((images) => (images.every(Boolean) ? (images as HTMLImageElement[]) : null))
+    const tinted = svgText.replace(/fill="black"/g, `fill="${color}"`)
+    return await new Promise<HTMLImageElement | null>((resolve) => {
+      const image = new Image()
+      image.onload = () => resolve(image)
+      image.onerror = () => resolve(null)
+      image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(tinted)}`
+    })
   } catch {
     return null
   }
 }
 
-/**
- * Draws a social icon from the shared footer icon definitions
- * (src/components/ui/socialIconPaths.ts) onto a canvas via Path2D.
- * The icon is fitted proportionally inside a square bounding box of the
- * given size, centered on (cx, cy), preserving the original 24x24
- * viewBox aspect ratio (uniform scale — no independent X/Y stretch).
- */
-function drawSocialIcon(
-  ctx: CanvasRenderingContext2D,
-  label: string,
-  cx: number,
-  cy: number,
-  size: number,
-  color: string
-) {
-  const def = SOCIAL_ICON_DEFS[label] ?? SOCIAL_ICON_DEFS.Email
-  const scale = size / 24
-  ctx.save()
-  ctx.translate(cx - size / 2, cy - size / 2)
-  ctx.scale(scale, scale)
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  for (const d of def.fill) {
-    ctx.fillStyle = color
-    ctx.fill(new Path2D(d))
-  }
-  for (const d of def.stroke) {
-    ctx.strokeStyle = color
-    ctx.lineWidth = 1.8
-    ctx.stroke(new Path2D(d))
-  }
-  ctx.restore()
-}
-
-/**
- * Draws the official Hugging Face SVG image fitted proportionally inside a
- * square bounding box of the given size, centered on (cx, cy).
- */
-function drawHfSvgImage(
-  ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
-  cx: number,
-  cy: number,
-  size: number
-) {
-  const ratio = Math.min(size / image.width, size / image.height)
-  const width = image.width * ratio
-  const height = image.height * ratio
-  ctx.drawImage(image, cx - width / 2, cy - height / 2, width, height)
-}
-
-function drawSocialSlide(
-  canvas: HTMLCanvasElement,
-  index: number,
-  hfImage: HTMLImageElement | null
-) {
-  const ctx = canvas.getContext('2d')!
-  const link = socialLinks[index]
-  const hue = (index * 0.16 + 0.34) % 1
-  const accentColor = new THREE.Color().setHSL(hue, 0.85, 0.6)
-  const r = Math.round(accentColor.r * 255)
-  const g = Math.round(accentColor.g * 255)
-  const b = Math.round(accentColor.b * 255)
-  const accentGlow = (a: number) => `rgba(${r}, ${g}, ${b}, ${a})`
-  // Near-white core tinted with the accent hue — keeps the icon bright and
-  // readable while staying inside the same color family as the frame.
-  const iconCore = `rgb(${Math.round(r + (255 - r) * 0.78)}, ${Math.round(g + (255 - g) * 0.78)}, ${Math.round(b + (255 - b) * 0.78)})`
-
-  ctx.clearRect(0, 0, W, H)
-  ctx.fillStyle = '#0b0f19'
-  ctx.fillRect(0, 0, W, H)
-
-  // Soft ambient glow concentrated around the icon/ring, fading naturally.
-  const glow = ctx.createRadialGradient(W / 2, 350, 40, W / 2, 350, 300)
-  glow.addColorStop(0, accentGlow(0.16))
-  glow.addColorStop(0.55, accentGlow(0.06))
-  glow.addColorStop(1, 'transparent')
-  ctx.fillStyle = glow
-  ctx.fillRect(0, 0, W, H)
-
-  // Thin neon ring — same accent as the frame, medium brightness.
-  ctx.beginPath()
-  ctx.arc(W / 2, 350, 116, 0, Math.PI * 2)
-  ctx.fillStyle = accentGlow(0.08)
-  ctx.fill()
-  ctx.strokeStyle = accentGlow(0.85)
-  ctx.lineWidth = 3
-  ctx.stroke()
-  // Faint inner ring echo for depth.
-  ctx.beginPath()
-  ctx.arc(W / 2, 350, 104, 0, Math.PI * 2)
-  ctx.strokeStyle = accentGlow(0.18)
-  ctx.lineWidth = 1.5
-  ctx.stroke()
-
-  // Icon glow pass (accent, subtle), then the bright core pass on top.
-  // Hugging Face uses the official SVG asset rasterized onto the canvas;
-  // other platforms keep the shared Path2D geometry.
-  if (link.label === 'Hugging Face' && hfImage) {
-    ctx.globalAlpha = 0.55
-    drawHfSvgImage(ctx, hfImage, W / 2, 350, 132)
-    ctx.globalAlpha = 1
-    drawHfSvgImage(ctx, hfImage, W / 2, 350, 132)
-  } else {
-    drawSocialIcon(ctx, link.label, W / 2, 350, 132, accentGlow(0.55))
-    drawSocialIcon(ctx, link.label, W / 2, 350, 132, iconCore)
-  }
-
-  for (let i = 0; i < socialLinks.length; i++) {
-    ctx.beginPath()
-    ctx.arc(W - 48 - (socialLinks.length - 1 - i) * 28, H - 48, 6, 0, Math.PI * 2)
-    ctx.fillStyle = i === index ? '#39ff8b' : 'rgba(255,255,255,0.2)'
-    ctx.fill()
-  }
-}
-
 export function SocialBoard() {
-  const canvas = useMemo(() => {
-    const value = document.createElement('canvas')
-    value.width = W
-    value.height = H
-    drawSocialSlide(value, 0, null)
-    return value
-  }, [])
+  const reducedMotion = useSettingsStore((s) => s.motion === 'reduced')
+  const focus = useUiStore((s) => s.focus)
+  const boardNav = useUiStore((s) => s.boardNav)
+
+  const renderer = useMemo(
+    () => createSocialBoardRenderer(socialLinks, { reducedMotion }),
+    [reducedMotion]
+  )
+
   const texture = useMemo(() => {
-    const value = new THREE.CanvasTexture(canvas)
+    const value = new THREE.CanvasTexture(renderer.canvas)
     value.colorSpace = THREE.SRGBColorSpace
     value.anisotropy = 4
     return value
-  }, [canvas])
-  const frameMaterial = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#0a0d14', emissive: '#39ff8b' }),
+  }, [renderer])
+
+  // Architectural hardware materials: dark anodized chassis, satin brushed bezel,
+  // and a subtle recessed diffuser rim that smoothly carries only the active platform's accent.
+  const chassisMaterial = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: '#0d111a', roughness: 0.42, metalness: 0.65 }),
     []
   )
-  const active = useRef(0)
+  const bezelMaterial = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: '#181f2e', roughness: 0.32, metalness: 0.72 }),
+    []
+  )
+  const initialTheme = getSocialPlatformTheme(socialLinks[0]?.label ?? 'Email', 0)
+  const rimMaterial = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#111622',
+        emissive: new THREE.Color(initialTheme.accent),
+        emissiveIntensity: 0.6,
+        roughness: 0.28,
+        metalness: 0.2,
+      }),
+    [initialTheme.accent]
+  )
+
   const timer = useRef(0)
+  const lastNavNonce = useRef(0)
+  const screenMatRef = useRef<THREE.MeshStandardMaterial>(null)
   const glowRef = useRef<THREE.PointLight>(null)
-  // Official Hugging Face SVG, one tinted copy per slide accent color.
-  // Until loaded (or on failure) the shared Path2D geometry is used.
-  const hfImagesRef = useRef<HTMLImageElement[] | null>(null)
+
+  // Pre-allocated color buffers for allocation-free exponential color damping in useFrame
+  const currentRimColor = useRef(new THREE.Color(initialTheme.accent))
+  const targetRimColor = useRef(new THREE.Color(initialTheme.accent))
+  const currentHaloColor = useRef(new THREE.Color(initialTheme.glow))
+  const targetHaloColor = useRef(new THREE.Color(initialTheme.glow))
+
+  // Load official Hugging Face SVG in its curated platform color
   useEffect(() => {
     let cancelled = false
-    const colors = socialLinks.map((_, i) => {
-      const hue = (i * 0.16 + 0.34) % 1
-      const c = new THREE.Color().setHSL(hue, 0.85, 0.6)
-      return `rgb(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)})`
-    })
-    loadHfSvgImages(colors).then((images) => {
-      if (!cancelled && images) {
-        hfImagesRef.current = images
-        drawSocialSlide(canvas, active.current, images[active.current])
-        texture.needsUpdate = true
+    const hfIndex = socialLinks.findIndex((l) => l.label === 'Hugging Face')
+    const hfTheme = getSocialPlatformTheme('Hugging Face', hfIndex >= 0 ? hfIndex : 0)
+
+    loadTintedHfSvg(hfTheme.iconCore).then((image) => {
+      if (!cancelled && image) {
+        renderer.setHfImage(image)
       }
     })
+
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready
+        .then(() => {
+          if (!cancelled) {
+            renderer.forceRender()
+          }
+        })
+        .catch(() => {})
+    }
+
     return () => {
       cancelled = true
     }
-  }, [canvas, texture])
-  const focus = useUiStore((s) => s.focus)
-  const boardNav = useUiStore((s) => s.boardNav)
-  const lastNavNonce = useRef(0)
+  }, [renderer])
 
-  const goTo = (index: number) => {
-    active.current = (index + socialLinks.length) % socialLinks.length
-    timer.current = 0
-    drawSocialSlide(canvas, active.current, hfImagesRef.current?.[active.current] ?? null)
-    texture.needsUpdate = true
-  }
-
-  // Overlay slide controls (focus bar arrows) drive the board slideshow.
+  // Dispose textures and custom materials on unmount
   useEffect(() => {
-    if (!boardNav || boardNav.target !== 'socialBoard' || boardNav.nonce === lastNavNonce.current)
+    return () => {
+      texture.dispose()
+      chassisMaterial.dispose()
+      bezelMaterial.dispose()
+      rimMaterial.dispose()
+    }
+  }, [texture, chassisMaterial, bezelMaterial, rimMaterial])
+
+  // Overlay slide controls (focus bar arrows) drive the board slideshow
+  useEffect(() => {
+    if (!boardNav || boardNav.target !== 'socialBoard' || boardNav.nonce === lastNavNonce.current) {
       return
+    }
     lastNavNonce.current = boardNav.nonce
-    goTo(active.current + boardNav.dir)
-  }, [boardNav, canvas, texture])
+    timer.current = 0
+    const nowSec = performance.now() / 1000
+    if (boardNav.dir === 1) {
+      renderer.advance(nowSec)
+    } else {
+      renderer.back(nowSec)
+    }
+    const theme = renderer.getActiveTheme()
+    targetRimColor.current.set(theme.accent)
+    targetHaloColor.current.set(theme.glow)
+  }, [boardNav, renderer])
 
   useFrame((_, delta) => {
-    timer.current += delta
-    if (timer.current >= SLIDE_DURATION) {
-      timer.current = 0
-      active.current = (active.current + 1) % socialLinks.length
-      drawSocialSlide(canvas, active.current, hfImagesRef.current?.[active.current] ?? null)
+    const dt = Math.min(delta, 0.1)
+    const nowSec = performance.now() / 1000
+
+    if (socialLinks.length > 1) {
+      timer.current += dt
+      if (timer.current >= SLIDE_DURATION) {
+        timer.current = 0
+        renderer.advance(nowSec)
+        const theme = renderer.getActiveTheme()
+        targetRimColor.current.set(theme.accent)
+        targetHaloColor.current.set(theme.glow)
+      }
+    }
+
+    if (renderer.update(nowSec)) {
       texture.needsUpdate = true
     }
-    frameMaterial.emissive.setHSL((env.time * 0.035) % 1, 0.85, 0.55)
-    frameMaterial.emissiveIntensity = 0.7 + env.rgb * 1.4
+
+    const rgbOn = useUiStore.getState().rgbEnabled
+    const damp = reducedMotion ? 1 : 1 - Math.exp(-dt * 4.5)
+    currentRimColor.current.lerp(targetRimColor.current, damp)
+    currentHaloColor.current.lerp(targetHaloColor.current, damp)
+
+    rimMaterial.emissive.copy(currentRimColor.current)
+    rimMaterial.emissiveIntensity = rgbOn ? 0.38 + env.rgb * 0.44 : 0.22
+
+    if (screenMatRef.current) {
+      screenMatRef.current.emissiveIntensity = 0.56 + env.monitor * 0.28
+    }
+
     if (glowRef.current) {
-      // Glow belongs to the board: always match the neon frame emissive color.
-      glowRef.current.color.copy(frameMaterial.emissive)
-      glowRef.current.intensity = 4 * env.rgb
+      glowRef.current.color.copy(currentHaloColor.current)
+      glowRef.current.intensity = rgbOn ? 0.42 + env.rgb * 1.1 : 0.15
     }
   })
 
-  const open = (index: number) => {
-    // In room view the click focuses the board; only when focused does a
-    // slide click open the social link in a new tab.
+  const openActiveLink = () => {
     if (focus !== 'socialBoard') return
-    window.open(socialLinks[index].href, '_blank', 'noopener,noreferrer')
+    const item = socialLinks[renderer.getActiveIndex()]
+    if (item?.href) {
+      window.open(item.href, '_blank', 'noopener,noreferrer')
+    }
   }
 
   return (
     <group position={[-4.44, 2.75, 2.6]} rotation={[0, Math.PI / 2, 0]}>
       <Interactable id="socialBoard" label="Social Board — click to focus" focusable>
-        <mesh castShadow>
+        {/* Dark anodized back chassis */}
+        <mesh castShadow material={chassisMaterial}>
           <boxGeometry args={[0.72, 0.94, 0.04]} />
-          <meshStandardMaterial color="#0b0e16" roughness={0.4} metalness={0.5} />
         </mesh>
-        <mesh position={[0, 0, 0.025]}>
-          <planeGeometry args={[0.64, 0.86]} />
-          <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#ffffff" emissiveIntensity={0.35} />
+
+        {/* Matte dark glass display plane */}
+        <mesh position={[0, 0, 0.022]}>
+          <planeGeometry args={[0.65, 0.87]} />
+          <meshStandardMaterial
+            ref={screenMatRef}
+            map={texture}
+            emissiveMap={texture}
+            emissive="#ffffff"
+            emissiveIntensity={0.65}
+            roughness={0.35}
+            metalness={0.05}
+          />
         </mesh>
-        <group position={[0, 0, 0.055]}>
-          <mesh position={[0, 0.445, 0]} material={frameMaterial}>
-            <boxGeometry args={[0.72, 0.025, 0.025]} />
-          </mesh>
-          {([0.445, -0.445] as const).map((y) => (
-            <mesh key={y} position={[0, y, 0]} material={frameMaterial}>
-              <boxGeometry args={[0.72, 0.025, 0.025]} />
+
+        {/* Consistent satin brushed-metal outer bezel (non-overlapping butt joints) */}
+        <group position={[0, 0, 0.028]}>
+          {([0.457, -0.457] as const).map((y) => (
+            <mesh key={`bezel-h-${y}`} position={[0, y, 0]} material={bezelMaterial}>
+              <boxGeometry args={[0.72, 0.026, 0.024]} />
             </mesh>
           ))}
-          {([-0.3475, 0.3475] as const).map((x) => (
-            <mesh key={x} position={[x, 0, 0]} material={frameMaterial}>
-              <boxGeometry args={[0.025, 0.89, 0.025]} />
+          {([-0.347, 0.347] as const).map((x) => (
+            <mesh key={`bezel-v-${x}`} position={[x, 0, 0]} material={bezelMaterial}>
+              <boxGeometry args={[0.026, 0.888, 0.024]} />
             </mesh>
           ))}
         </group>
-        <pointLight ref={glowRef} position={[0, 0, 0.6]} distance={7} decay={2} intensity={0} />
+
+        {/* Recessed thin inner light-diffuser rim (smooth single-platform accent) */}
+        <group position={[0, 0, 0.026]}>
+          {([0.439, -0.439] as const).map((y) => (
+            <mesh key={`rim-h-${y}`} position={[0, y, 0]} material={rimMaterial}>
+              <boxGeometry args={[0.666, 0.008, 0.01]} />
+            </mesh>
+          ))}
+          {([-0.329, 0.329] as const).map((x) => (
+            <mesh key={`rim-v-${x}`} position={[x, 0, 0]} material={rimMaterial}>
+              <boxGeometry args={[0.008, 0.87, 0.01]} />
+            </mesh>
+          ))}
+        </group>
+
+        {/* Controlled ambient spill harmonized with the room */}
+        <pointLight
+          ref={glowRef}
+          position={[0, 0, 0.36]}
+          distance={3.8}
+          decay={2}
+          intensity={0.5}
+        />
+
+        {/* Focus-only interactive link hitbox */}
         <mesh
-          position={[0, 0, 0.07]}
+          position={[0, 0, 0.045]}
           onClick={(event) => {
-            // Room view: let the click bubble to Interactable so it focuses
-            // the board. Focused: consume the click and open the link.
             if (focus !== 'socialBoard') return
             event.stopPropagation()
-            open(active.current)
+            openActiveLink()
           }}
           visible={false}
         >
-          <planeGeometry args={[0.64, 0.86]} />
+          <planeGeometry args={[0.65, 0.87]} />
         </mesh>
       </Interactable>
     </group>
