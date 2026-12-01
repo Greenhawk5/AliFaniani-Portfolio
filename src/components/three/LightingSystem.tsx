@@ -66,7 +66,7 @@ export function LightingSystem() {
     const night = nightFactor.current
     if (nightFillRef.current) nightFillRef.current.intensity = night * 1.7
     if (shelfAccentRef.current) shelfAccentRef.current.intensity = night * 1.1
-    if (boardAccentRef.current) boardAccentRef.current.intensity = night * 0.85
+    if (boardAccentRef.current) boardAccentRef.current.intensity = night * 0.35
     if (plantAccentRef.current) plantAccentRef.current.intensity = night * 0.7
     if (loungeAccentRef.current) loungeAccentRef.current.intensity = night * 0.9
   })

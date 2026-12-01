@@ -69,7 +69,7 @@ export function SocialBoard() {
       new THREE.MeshStandardMaterial({
         color: '#111622',
         emissive: new THREE.Color(initialTheme.accent),
-        emissiveIntensity: 0.6,
+        emissiveIntensity: 0.5,
         roughness: 0.28,
         metalness: 0.2,
       }),
@@ -167,15 +167,18 @@ export function SocialBoard() {
     currentHaloColor.current.lerp(targetHaloColor.current, damp)
 
     rimMaterial.emissive.copy(currentRimColor.current)
-    rimMaterial.emissiveIntensity = rgbOn ? 0.38 + env.rgb * 0.44 : 0.22
+    rimMaterial.emissiveIntensity = rgbOn ? 0.34 + env.rgb * 0.38 : 0.18
 
+    // Stable OLED screen emission kept cleanly below Bloom threshold so icons
+    // stay razor-sharp and readable independently of the surrounding room glow.
     if (screenMatRef.current) {
-      screenMatRef.current.emissiveIntensity = 0.56 + env.monitor * 0.28
+      screenMatRef.current.emissiveIntensity = 0.56 + env.monitor * 0.14
     }
 
+    // Restrained atmospheric spill around the board (decoupled from icon visibility)
     if (glowRef.current) {
       glowRef.current.color.copy(currentHaloColor.current)
-      glowRef.current.intensity = rgbOn ? 0.42 + env.rgb * 1.1 : 0.15
+      glowRef.current.intensity = rgbOn ? 0.16 + env.rgb * 0.32 : 0.06
     }
   })
 
@@ -195,17 +198,18 @@ export function SocialBoard() {
           <boxGeometry args={[0.72, 0.94, 0.04]} />
         </mesh>
 
-        {/* Matte dark glass display plane */}
+        {/* Anti-glare matte OLED display plane (decoupled from pointLight specular hotspots) */}
         <mesh position={[0, 0, 0.022]}>
           <planeGeometry args={[0.65, 0.87]} />
           <meshStandardMaterial
             ref={screenMatRef}
-            map={texture}
+            color="#0c1018"
             emissiveMap={texture}
             emissive="#ffffff"
-            emissiveIntensity={0.65}
-            roughness={0.35}
-            metalness={0.05}
+            emissiveIntensity={0.62}
+            roughness={0.86}
+            metalness={0}
+            envMapIntensity={0.12}
           />
         </mesh>
 
@@ -237,13 +241,13 @@ export function SocialBoard() {
           ))}
         </group>
 
-        {/* Controlled ambient spill harmonized with the room */}
+        {/* Subtle ambient wall spill harmonized with the active platform */}
         <pointLight
           ref={glowRef}
-          position={[0, 0, 0.36]}
-          distance={3.8}
+          position={[0, 0, 0.42]}
+          distance={2.6}
           decay={2}
-          intensity={0.5}
+          intensity={0.28}
         />
 
         {/* Focus-only interactive link hitbox */}

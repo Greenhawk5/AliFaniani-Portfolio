@@ -9,9 +9,14 @@ import {
   computePlatformLabelLayout,
   createSocialBoardRenderer,
   drawSocialSlideToContext,
+  getSocialIconSize,
   getSocialPlatformTheme,
+  hexToRgb,
   SOCIAL_BOARD_HEIGHT,
   SOCIAL_BOARD_WIDTH,
+  SOCIAL_ICON_BASE_SIZE,
+  SOCIAL_MEDALLION_INNER_RADIUS,
+  SOCIAL_MEDALLION_OUTER_RADIUS,
   SOCIAL_TRANSITION_DURATION,
 } from '../src/three/screens/socialBoardScreen'
 
@@ -70,6 +75,7 @@ function createMock2DContext() {
     lineJoin: 'miter',
     shadowColor: 'transparent',
     shadowBlur: 0,
+    shadowOffsetY: 0,
     globalAlpha: 1,
     clearRect: vi.fn(),
     fillRect: vi.fn(),
@@ -228,6 +234,44 @@ describe('3D Social Board Lighting & Platform Label System', () => {
     expect(reducedRenderer.getActiveIndex()).toBe(socialLinks.length - 1)
     expect(reducedRenderer.update(1.05)).toBe(true)
     expect(reducedRenderer.update(1.1)).toBe(false)
+  })
+
+  it('scales every platform icon larger than 128px while keeping safe clearance inside the medallion and Bloom-safe icon colors', () => {
+    const srgbToLinear = (c: number) => {
+      const n = c / 255
+      return n <= 0.04045 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4)
+    }
+    const linearLuminance = (hex: string) => {
+      const { r, g, b } = hexToRgb(hex)
+      return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b)
+    }
+
+    expect(SOCIAL_ICON_BASE_SIZE).toBeGreaterThanOrEqual(154)
+    expect(SOCIAL_MEDALLION_OUTER_RADIUS).toBeGreaterThan(SOCIAL_MEDALLION_INNER_RADIUS)
+
+    for (const [idx, link] of socialLinks.entries()) {
+      const size = getSocialIconSize(link.label)
+      // Visually enlarged by ~23-45% over original 128px, strictly inside 244px inner diameter
+      expect(size).toBeGreaterThanOrEqual(154)
+      expect(size).toBeLessThanOrEqual(SOCIAL_MEDALLION_INNER_RADIUS * 2 - 50)
+
+      // Night screen emissive (0.70) * icon linear luminance stays cleanly below 0.72 Bloom threshold
+      const theme = getSocialPlatformTheme(link.label, idx)
+      expect(linearLuminance(theme.iconCore) * 0.7).toBeLessThan(0.68)
+    }
+
+    // Hugging Face SVG image preserves aspect ratio and stays centered in the medallion
+    const { ctx } = createMock2DContext()
+    const hfIndex = socialLinks.findIndex((l) => l.label === 'Hugging Face')
+    const fakeImg = { naturalWidth: 1500, naturalHeight: 1200, width: 1500, height: 1200 } as HTMLImageElement
+    drawSocialSlideToContext(ctx, { links: socialLinks, index: hfIndex, hfImage: fakeImg })
+    const drawImageMock = ctx.drawImage as unknown as ReturnType<typeof vi.fn>
+    expect(drawImageMock).toHaveBeenCalledTimes(1)
+    const [, dx, dy, dw, dh] = drawImageMock.mock.calls[0]
+    expect(dw / dh).toBeCloseTo(1500 / 1200, 4)
+    expect(dx + dw / 2).toBeCloseTo(SOCIAL_BOARD_WIDTH / 2, 2)
+    expect(dw).toBe(getSocialIconSize('Hugging Face'))
+    expect(dy + dh / 2).toBeGreaterThan(300)
   })
 })
 

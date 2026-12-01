@@ -5,6 +5,11 @@ export const SOCIAL_BOARD_WIDTH = 640
 export const SOCIAL_BOARD_HEIGHT = 860
 export const SOCIAL_TRANSITION_DURATION = 0.45
 
+export const SOCIAL_MEDALLION_CENTER_Y = 368
+export const SOCIAL_MEDALLION_OUTER_RADIUS = 136
+export const SOCIAL_MEDALLION_INNER_RADIUS = 122
+export const SOCIAL_ICON_BASE_SIZE = 164
+
 const FOOTER_RULE_Y = 758
 const FOOTER_Y = 814
 const FOOTER_MARGIN_X = 44
@@ -13,6 +18,25 @@ const ACTIVE_PILL_WIDTH = 18
 const DOT_HEIGHT = 8
 const DOT_GAP = 12
 const LABEL_MIN_GAP = 28
+
+/**
+ * Per-platform uniform scale multipliers calibrated to each SVG's real path
+ * bounding box inside its viewBox so all logos share balanced optical weight
+ * inside the 244px inner medallion well without clipping or distortion.
+ */
+const ICON_OPTICAL_SCALES: Record<string, number> = {
+  github: 158 / SOCIAL_ICON_BASE_SIZE,
+  telegram: 170 / SOCIAL_ICON_BASE_SIZE,
+  email: 176 / SOCIAL_ICON_BASE_SIZE,
+  'hugging face': 180 / SOCIAL_ICON_BASE_SIZE,
+  huggingface: 180 / SOCIAL_ICON_BASE_SIZE,
+  linkedin: 186 / SOCIAL_ICON_BASE_SIZE,
+}
+
+export function getSocialIconSize(label: string): number {
+  const factor = ICON_OPTICAL_SCALES[label.trim().toLowerCase()] ?? 1
+  return Math.round(SOCIAL_ICON_BASE_SIZE * factor)
+}
 
 export interface SocialPlatformTheme {
   /** Primary platform accent color used for bezel diffuser rim, ring, active dot, and tick. */
@@ -25,59 +49,59 @@ export interface SocialPlatformTheme {
 
 const PLATFORM_THEMES: Record<string, SocialPlatformTheme> = {
   github: {
-    accent: '#c9d6ea',
-    glow: '#8ea8d6',
-    iconCore: '#f4f7fc',
+    accent: '#c2d2eb',
+    glow: '#7e9ac9',
+    iconCore: '#dce5f4',
   },
   linkedin: {
     accent: '#3b9eff',
-    glow: '#2b82e6',
-    iconCore: '#e6f3ff',
+    glow: '#2478d9',
+    iconCore: '#7cc0ff',
   },
   telegram: {
     accent: '#38bdf8',
-    glow: '#22a7e8',
-    iconCore: '#e8f8ff',
+    glow: '#1e9ad6',
+    iconCore: '#74d4fc',
   },
   'hugging face': {
     accent: '#f5b83d',
-    glow: '#e09a1e',
-    iconCore: '#fff6de',
+    glow: '#d48f18',
+    iconCore: '#f8cb5e',
   },
   huggingface: {
     accent: '#f5b83d',
-    glow: '#e09a1e',
-    iconCore: '#fff6de',
+    glow: '#d48f18',
+    iconCore: '#f8cb5e',
   },
   email: {
     accent: '#39ff8b',
-    glow: '#26d972',
-    iconCore: '#e8fff2',
+    glow: '#22c968',
+    iconCore: '#6ef5a8',
   },
   x: {
     accent: '#cbd5e1',
     glow: '#94a3b8',
-    iconCore: '#f8fafc',
+    iconCore: '#dfe7f0',
   },
   twitter: {
     accent: '#38bdf8',
-    glow: '#22a7e8',
-    iconCore: '#e8f8ff',
+    glow: '#1e9ad6',
+    iconCore: '#74d4fc',
   },
   youtube: {
     accent: '#ff5252',
-    glow: '#e03e3e',
-    iconCore: '#ffecec',
+    glow: '#d63636',
+    iconCore: '#ff8a8a',
   },
   discord: {
     accent: '#7c8cff',
-    glow: '#5f6fe6',
-    iconCore: '#eef0ff',
+    glow: '#5867d9',
+    iconCore: '#a5b0ff',
   },
   instagram: {
     accent: '#f472b6',
-    glow: '#db589c',
-    iconCore: '#fdf2f8',
+    glow: '#cf4f92',
+    iconCore: '#f9a3cf',
   },
 }
 
@@ -134,8 +158,8 @@ export function getSocialPlatformTheme(label: string, index = 0): SocialPlatform
   }
   const h = ((hash % 360) / 360 + 0.55) % 1
   const accent = hslToHex(h, 0.62, 0.62)
-  const glow = hslToHex(h, 0.56, 0.52)
-  const iconCore = hslToHex(h, 0.45, 0.92)
+  const glow = hslToHex(h, 0.56, 0.50)
+  const iconCore = hslToHex(h, 0.68, 0.76)
   return { accent, glow, iconCore }
 }
 
@@ -249,7 +273,7 @@ function drawSocialIcon(
   const def = SOCIAL_ICON_DEFS[label] ?? SOCIAL_ICON_DEFS.Email
   const viewSize = parseViewBoxSize(def.viewBox)
   const scale = size / viewSize
-  const lineW = (1.8 * viewSize) / 24
+  const lineW = (1.95 * viewSize) / 24
   ctx.save()
   ctx.translate(cx - size / 2, cy - size / 2)
   ctx.scale(scale, scale)
@@ -327,43 +351,65 @@ export function drawSocialSlideToContext(
   const accentAlpha = (a: number) => `rgba(${r}, ${g}, ${b}, ${a})`
 
   const centerX = W / 2
-  const centerY = 358
+  const centerY = SOCIAL_MEDALLION_CENTER_Y
 
-  // Controlled radial backlight centered strictly behind the medallion
-  const glow = ctx.createRadialGradient(centerX, centerY, 36, centerX, centerY, 285)
-  glow.addColorStop(0, accentAlpha(0.15))
-  glow.addColorStop(0.52, accentAlpha(0.05))
+  // Soft atmospheric halo radiating outside the medallion ring (kept restrained so
+  // it supports the logo without washing out center contrast or triggering bloom clip)
+  const glow = ctx.createRadialGradient(
+    centerX,
+    centerY,
+    SOCIAL_MEDALLION_INNER_RADIUS,
+    centerX,
+    centerY,
+    235
+  )
+  glow.addColorStop(0, accentAlpha(0.09))
+  glow.addColorStop(0.55, accentAlpha(0.03))
   glow.addColorStop(1, 'transparent')
   ctx.fillStyle = glow
   ctx.fillRect(0, 0, W, H)
 
-  // Precision dual-ring circular medallion
+  // Outer medallion ring with subtle translucent rim tint
   ctx.beginPath()
-  ctx.arc(centerX, centerY, 114, 0, Math.PI * 2)
-  ctx.fillStyle = accentAlpha(0.07)
+  ctx.arc(centerX, centerY, SOCIAL_MEDALLION_OUTER_RADIUS, 0, Math.PI * 2)
+  ctx.fillStyle = accentAlpha(0.04)
   ctx.fill()
-  ctx.strokeStyle = accentAlpha(0.82)
-  ctx.lineWidth = 2.75
+  ctx.strokeStyle = accentAlpha(0.68)
+  ctx.lineWidth = 2.5
   ctx.stroke()
 
+  // Dark obsidian contrast plate inside the inner ring: physically separates icon
+  // legibility from the surrounding halo so fine logo contours remain razor sharp
+  const plateGrad = ctx.createRadialGradient(
+    centerX,
+    centerY - 18,
+    12,
+    centerX,
+    centerY,
+    SOCIAL_MEDALLION_INNER_RADIUS
+  )
+  plateGrad.addColorStop(0, 'rgba(13, 19, 32, 0.96)')
+  plateGrad.addColorStop(1, 'rgba(7, 11, 20, 0.98)')
   ctx.beginPath()
-  ctx.arc(centerX, centerY, 100, 0, Math.PI * 2)
-  ctx.strokeStyle = accentAlpha(0.2)
+  ctx.arc(centerX, centerY, SOCIAL_MEDALLION_INNER_RADIUS, 0, Math.PI * 2)
+  ctx.fillStyle = plateGrad
+  ctx.fill()
+  ctx.strokeStyle = accentAlpha(0.18)
   ctx.lineWidth = 1.4
   ctx.stroke()
 
-  // Platform icon: soft halo pass + crisp high-contrast core pass
+  // Platform icon: single crisp, Bloom-safe pass scaled cleanly by optical footprint
+  const iconSize = getSocialIconSize(link.label)
+  ctx.save()
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
+  ctx.shadowBlur = 8
+  ctx.shadowOffsetY = 2
   if (link.label === 'Hugging Face' && hfImage) {
-    ctx.save()
-    ctx.globalAlpha = 0.45
-    drawHfSvgImage(ctx, hfImage, centerX, centerY, 128)
-    ctx.globalAlpha = 1
-    drawHfSvgImage(ctx, hfImage, centerX, centerY, 128)
-    ctx.restore()
+    drawHfSvgImage(ctx, hfImage, centerX, centerY, iconSize)
   } else {
-    drawSocialIcon(ctx, link.label, centerX, centerY, 128, accentAlpha(0.45))
-    drawSocialIcon(ctx, link.label, centerX, centerY, 128, theme.iconCore)
+    drawSocialIcon(ctx, link.label, centerX, centerY, iconSize, theme.iconCore)
   }
+  ctx.restore()
 
   // Integrated footer separator + subtle platform-colored accent tick
   ctx.fillStyle = 'rgba(255, 255, 255, 0.08)'
