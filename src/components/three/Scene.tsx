@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
-import { useProgress } from '@react-three/drei'
+import { useGLTF, useProgress } from '@react-three/drei'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useUiStore } from '@/stores/uiStore'
 import { TimeDriver } from './TimeDriver'
@@ -9,27 +9,51 @@ import { CameraRig } from './CameraRig'
 import { FreeCamRig } from './FreeCamRig'
 import { Experience } from './Experience'
 import { Effects } from './Effects'
+import { isSceneProgressComplete } from './sceneReadiness'
+
+// Pin drei's singleton DRACOLoader to the self-hosted /draco/ decoder so no
+// useGLTF call can ever fall back to CSP-blocked gstatic.com CDN decoders.
+useGLTF.setDecoderPath('/draco/')
 
 /**
- * Tracks real asset readiness for the Home room. All Home 3D assets (GLB
- * models, textures, environment HDR) load through three's DefaultLoadingManager
- * via useGLTF/useTexture/Environment, which drei's useProgress mirrors.
- * The veil is only released once every tracked item has finished loading —
- * no timers, no fake progress.
+ * Tracks real asset readiness for the Home room. Mounted inside the same
+ * <Suspense> boundary as <Experience />, so this effect only executes after
+ * every suspended useGLTF asset has resolved and parsed. Handles both cold
+ * network loads (progress >= 100) and cached re-entries (total === 0) while
+ * ensuring a desynchronized DefaultLoadingManager counter can never trap an
+ * already-mounted scene behind LoadingVeil.
  */
 function HomeReadiness() {
   const active = useProgress((s) => s.active)
   const progress = useProgress((s) => s.progress)
+  const total = useProgress((s) => s.total)
 
   useEffect(() => {
-    // Released on real readiness — no timers, no fake progress. Item errors
-    // (failed downloads that did not throw) still release the veil so the
-    // user is never trapped behind a permanent spinner; thrown failures reach
-    // the room's error boundary on their own.
-    if (!active && progress >= 100) {
-      useUiStore.getState().setSceneReady(true)
+    if (!isSceneProgressComplete(active, progress, total)) return
+    let cancelled = false
+    const frameId = window.requestAnimationFrame(() => {
+      if (!cancelled) {
+        useUiStore.getState().setSceneReady(true)
+      }
+    })
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(frameId)
     }
-  }, [active, progress])
+  }, [active, progress, total])
+
+  // Safety guard: once <Experience /> has resolved past Suspense and this
+  // effect is running, all GLB geometry is already mounted. If an unrelated
+  // loader left DefaultLoadingManager.active desynchronized, release the veil
+  // after a bounded wait rather than trapping the user indefinitely.
+  useEffect(() => {
+    const fallbackTimer = window.setTimeout(() => {
+      if (!useUiStore.getState().sceneReady) {
+        useUiStore.getState().setSceneReady(true)
+      }
+    }, 4000)
+    return () => window.clearTimeout(fallbackTimer)
+  }, [])
 
   return null
 }
@@ -61,10 +85,15 @@ export default function Scene() {
       }}
     >
       <TimeDriver />
-      <HomeReadiness />
       <CameraRig />
       {cameraMode === 'free' && <FreeCamRig />}
-      <Experience />
+      {/* Explicit inner Suspense keeps useGLTF suspension inside R3F's scene
+          graph so Canvas never throws an unresolvable Block promise into the
+          host React tree or hides/resizes the canvas container while loading. */}
+      <Suspense fallback={null}>
+        <Experience />
+        <HomeReadiness />
+      </Suspense>
       {quality === 'high' && <Effects />}
     </Canvas>
   )

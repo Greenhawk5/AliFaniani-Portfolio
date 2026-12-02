@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { Suspense, useEffect, useState, type ComponentType } from 'react'
 import { ErrorBoundary as RBErrorBoundary, type FallbackProps } from 'react-error-boundary'
 import { Link } from 'react-router-dom'
 import { useDocumentMeta } from '@/hooks/useDocumentMeta'
@@ -17,20 +17,28 @@ import {
   isWebGLAvailable,
   ROOM_ERROR_COPY,
 } from '@/components/room/roomError'
+import { useUiStore } from '@/stores/uiStore'
+
+let cachedSceneComponent: ComponentType | null = null
 
 /**
  * Loads the code-split 3D Scene bundle with bounded network retries and
  * cleanly supports in-place retry without hitting React.lazy's permanent
- * rejected-promise cache.
+ * rejected-promise cache. Once loaded, caches the resolved component so
+ * re-entering /room mounts immediately without a blank frame.
  */
 function SceneLoader() {
-  const [sceneMod, setSceneMod] = useState<{ Component: ComponentType } | null>(null)
+  const [sceneMod, setSceneMod] = useState<{ Component: ComponentType } | null>(() =>
+    cachedSceneComponent ? { Component: cachedSceneComponent } : null
+  )
   const [loadError, setLoadError] = useState<unknown>(null)
 
   useEffect(() => {
+    if (sceneMod) return
     let cancelled = false
     loadWithChunkRetry(() => import('@/components/three/Scene'))
       .then((mod) => {
+        cachedSceneComponent = mod.default
         if (!cancelled) {
           setSceneMod({ Component: mod.default })
         }
@@ -43,7 +51,7 @@ function SceneLoader() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [sceneMod])
 
   if (loadError) {
     throw loadError
@@ -139,6 +147,14 @@ function RoomErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
 export default function Room() {
   const [retryCount, setRetryCount] = useState(0)
 
+  // Reset scene readiness on unmount so re-entering /room always waits for
+  // the fresh Canvas and its first rendered frame before lifting LoadingVeil.
+  useEffect(() => {
+    return () => {
+      useUiStore.getState().setSceneReady(false)
+    }
+  }, [])
+
   useDocumentMeta(ROOM_META)
 
   // WebPage schema for the room experience — references the site-wide
@@ -164,10 +180,16 @@ export default function Room() {
         }}
         onReset={() => {
           clearChunkRecoveryFlag()
+          useUiStore.getState().setSceneReady(false)
           setRetryCount((c) => c + 1)
         }}
       >
-        <SceneLoader key={retryCount} />
+        {/* Local Suspense boundary (matches v2.5.0) isolates any R3F Canvas
+            Suspense propagation so router.tsx's outer Suspense never hides
+            Room, LoadingVeil, or the Canvas container. */}
+        <Suspense fallback={null}>
+          <SceneLoader key={retryCount} />
+        </Suspense>
         <RoomContentLayer />
         <RoomOverlay />
         <LoadingVeil />

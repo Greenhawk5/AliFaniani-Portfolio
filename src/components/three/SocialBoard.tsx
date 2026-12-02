@@ -114,15 +114,17 @@ export function SocialBoard() {
     }
   }, [renderer])
 
-  // Dispose textures and custom materials on unmount
+  // Dispose only superseded CanvasTexture instances when reducedMotion changes.
+  // Avoid disposing active useMemo GPU resources in a [] useEffect cleanup so
+  // React StrictMode double-mounts never poison active materials; R3F's
+  // unmountComponentAtNode disposes the scene graph cleanly on canvas unmount.
+  const prevTextureRef = useRef<THREE.CanvasTexture | null>(null)
   useEffect(() => {
-    return () => {
-      texture.dispose()
-      chassisMaterial.dispose()
-      bezelMaterial.dispose()
-      rimMaterial.dispose()
+    if (prevTextureRef.current && prevTextureRef.current !== texture) {
+      prevTextureRef.current.dispose()
     }
-  }, [texture, chassisMaterial, bezelMaterial, rimMaterial])
+    prevTextureRef.current = texture
+  }, [texture])
 
   // Overlay slide controls (focus bar arrows) drive the board slideshow
   useEffect(() => {

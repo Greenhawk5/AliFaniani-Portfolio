@@ -5,7 +5,9 @@ import { useGLTF } from '@react-three/drei'
 type Props = { file: string; position: [number, number, number]; size: number; rotation?: [number, number, number] }
 
 export function WorkstationAsset({ file, position, size, rotation = [0, 0, 0] }: Props) {
-  const { scene } = useGLTF(file)
+  // Workstation GLBs use Meshopt / raw glTF (no Draco); disable Draco per-call
+  // so drei's singleton DRACOLoader is never reset to gstatic.com.
+  const { scene } = useGLTF(file, false)
   const model = useMemo(() => {
     const clone = scene.clone(true)
     clone.rotation.set(...rotation)
