@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useUiStore, type FocusTarget } from '@/stores/uiStore'
 import { useTimeStore } from '@/stores/timeStore'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { usePetStore } from '@/stores/usePetStore'
 import { useClockText } from '@/hooks/useClockText'
 import { timeOfDayLabel } from '@/lib/timeController'
 import { useIsTouch } from '@/hooks/useMediaQuery'
@@ -34,6 +35,8 @@ export function RoomOverlay() {
   const setFocus = useUiStore((s) => s.setFocus)
   const sendBoardNav = useUiStore((s) => s.sendBoardNav)
   const toggleSettings = useUiStore((s) => s.toggleSettings)
+  const toggleCredits = useUiStore((s) => s.toggleCredits)
+  const petFeedback = usePetStore((s) => s.snapshot.lastFeedback)
 
   const timeMode = useTimeStore((s) => s.mode)
   const simulationHours = useTimeStore((s) => s.simulationHours)
@@ -55,7 +58,7 @@ export function RoomOverlay() {
             initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0, transition: { delay: 1.2, duration: 0.6 } }}
             exit={{ opacity: 0, y: -8 }}
-            className="absolute top-[7.5rem] left-1/2 flex w-[min(92vw,24rem)] -translate-x-1/2 items-center justify-center gap-2.5 rounded-2xl border border-edge-2 bg-panel/80 px-3 py-2.5 backdrop-blur-md md:hidden"
+            className="absolute top-[9.75rem] left-1/2 flex w-[min(92vw,24rem)] -translate-x-1/2 items-center justify-center gap-2.5 rounded-2xl border border-edge-2 bg-panel/80 px-3 py-2.5 backdrop-blur-md md:hidden"
           >
             <SparkleIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
             <p className="min-w-0 flex-1 text-center text-xs leading-relaxed text-frost/90">
@@ -99,16 +102,16 @@ export function RoomOverlay() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {hoveredLabel && !focus && (
+        {(hoveredLabel || petFeedback) && !focus && (
           <motion.div
-            key="hover-label"
+            key={hoveredLabel ? 'hover-label' : 'pet-feedback'}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
             transition={{ duration: 0.18 }}
-            className="absolute bottom-20 left-1/2 -translate-x-1/2 rounded-lg border border-accent/30 bg-void/80 px-3.5 py-1.5 font-mono text-[11px] tracking-wider text-accent backdrop-blur-sm"
+            className="absolute bottom-20 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-accent/30 bg-void/80 px-3.5 py-1.5 font-mono text-[11px] tracking-wider text-accent backdrop-blur-sm"
           >
-            {hoveredLabel}
+            {hoveredLabel ?? petFeedback}
           </motion.div>
         )}
       </AnimatePresence>
@@ -181,17 +184,28 @@ export function RoomOverlay() {
         )}
       </AnimatePresence>
 
-      <button
-        onClick={toggleSettings}
-        className="pointer-events-auto absolute top-20 right-4 flex items-center gap-2 rounded-full border border-edge-2 bg-panel/80 px-3.5 py-2 backdrop-blur-md transition-colors hover:border-accent/40 md:right-6 cursor-pointer"
-        aria-label="Open time settings"
-      >
-        <ClockIcon className="h-3.5 w-3.5 text-accent" />
-        <span className="font-mono text-xs text-frost">{clock}</span>
-        <span className="font-mono text-[9px] tracking-widest text-mist uppercase">
-          {timeMode === 'simulation' ? timeOfDayLabel(simulationHours) : timezoneMode}
-        </span>
-      </button>
+      <div className="pointer-events-none absolute top-20 right-4 flex flex-col items-center gap-1.5 md:right-6">
+        <button
+          onClick={toggleSettings}
+          className="pointer-events-auto flex items-center gap-2 rounded-full border border-edge-2 bg-panel/80 px-3.5 py-2 backdrop-blur-md transition-colors hover:border-accent/40 cursor-pointer"
+          aria-label="Open time settings"
+        >
+          <ClockIcon className="h-3.5 w-3.5 text-accent" />
+          <span className="font-mono text-xs text-frost">{clock}</span>
+          <span className="font-mono text-[9px] tracking-widest text-mist uppercase">
+            {timeMode === 'simulation' ? timeOfDayLabel(simulationHours) : timezoneMode}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleCredits}
+          className="pointer-events-auto rounded-full border border-edge-2 bg-panel/75 px-3 py-1 font-mono text-[10px] tracking-[0.18em] text-mist uppercase backdrop-blur-md transition-colors hover:border-accent/40 hover:text-accent cursor-pointer"
+          aria-label="Open 3D asset credits"
+        >
+          Credits
+        </button>
+      </div>
 
       <AnimatePresence>
         {timeMode === 'simulation' && !focus && (

@@ -14,3 +14,8 @@ Thumbs.db
 /Project Details
 /cms-template-analysis
 backups
+src/3D asset/pet/cat/
+src/3D asset/pet/prop/
+src/3D asset/pet/**/*.zip
+src/3D asset/pet/**/*.blend1
+src/3D asset/pet/refined/*.glb

@@ -102,6 +102,41 @@ attribution statements are preserved verbatim from the credit files in
   (https://skfb.ly/oo7BF) by Rasyinggan 3D is licensed under Creative
   Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
 
+### An Animated Cat (cat)
+
+- Creator: Evil_Katz
+- Source: https://skfb.ly/6YPwH
+- License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+- Attribution: "An Animated Cat" (https://skfb.ly/6YPwH) by Evil_Katz is
+  licensed under Creative Commons Attribution
+  (http://creativecommons.org/licenses/by/4.0/).
+- Modifications: Coat textures adapted into pearl-white fur with emerald-green
+  eyes, additional skeletal animation actions authored on the original rig
+  while preserving `Take 001`, and textures/mesh buffers compressed for web.
+
+### Basic Cat Bed (cat_bed)
+
+- Creator: dojarico
+- Source: https://skfb.ly/oLB6s
+- License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+- Attribution: "Basic Cat Bed" (https://skfb.ly/oLB6s) by dojarico is
+  licensed under Creative Commons Attribution
+  (http://creativecommons.org/licenses/by/4.0/).
+- Modifications: Fabric PBR materials redesigned in dark charcoal, deep slate,
+  and muted sage tones, centered on floor origin, and simplified for web.
+
+### Pet Props — Food & Water Bowls (food_bowl, water_bowl)
+
+- Creator: heathermichno
+- Source: https://skfb.ly/o7nGT
+- License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+- Attribution: "Pet Props" (https://skfb.ly/o7nGT) by heathermichno is
+  licensed under Creative Commons Attribution
+  (http://creativecommons.org/licenses/by/4.0/).
+- Modifications: Extracted only the twin food bowls (`food_bowl`) and gravity
+  water dispenser (`water_bowl`), grounded to local origins, and converted
+  textures to WebP for web delivery.
+
 ### Product trademarks
 
 "Razer" and "Corsair" are trademarks of their respective owners. Their

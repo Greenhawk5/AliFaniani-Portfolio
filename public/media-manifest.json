@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-22T07:45:10.627Z",
+  "generatedAt": "2026-12-03T23:54:30.353Z",
   "media": {
     "/media/project/greenhawk-ai/banner-1280.webp": {
       "source": "docs:project/GreenHawk AI/banner-1280.webp",
@@ -169,24 +169,6 @@
       "width": 1080,
       "height": 2110
     },
-    "/media/profile/3d-room-1.webp": {
-      "source": "docs:profile/3D-Room (1).webp",
-      "bytes": 45790,
-      "width": 1866,
-      "height": 912
-    },
-    "/media/profile/3d-room-2.webp": {
-      "source": "docs:profile/3D-Room (2).webp",
-      "bytes": 20476,
-      "width": 1866,
-      "height": 912
-    },
-    "/media/profile/3d-room-3.webp": {
-      "source": "docs:profile/3D-Room (3).webp",
-      "bytes": 106824,
-      "width": 1866,
-      "height": 912
-    },
     "/media/profile/about.webp": {
       "source": "docs:profile/about.webp",
       "bytes": 72310,
@@ -199,18 +181,6 @@
       "width": 1672,
       "height": 941
     },
-    "/media/profile/contact.webp": {
-      "source": "docs:profile/contact.webp",
-      "bytes": 41702,
-      "width": 1854,
-      "height": 913
-    },
-    "/media/profile/home.webp": {
-      "source": "docs:profile/home.webp",
-      "bytes": 30324,
-      "width": 1080,
-      "height": 527
-    },
     "/media/profile/pic1.webp": {
       "source": "docs:profile/pic1.webp",
       "bytes": 26502,
@@ -222,12 +192,6 @@
       "bytes": 12660,
       "width": 480,
       "height": 480
-    },
-    "/media/profile/projects.webp": {
-      "source": "docs:profile/projects.webp",
-      "bytes": 93082,
-      "width": 1862,
-      "height": 916
     },
     "/media/certificates/telegram-bot-certificate.webp": {
       "source": "docs:certificates/telegram-bot-certificate.webp",

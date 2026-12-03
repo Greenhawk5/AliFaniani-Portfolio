@@ -5,6 +5,8 @@ import { Footer } from './Footer'
 import { BackToTop } from './BackToTop'
 import { SettingsPanel } from './SettingsPanel'
 import { VisitorStatsModal } from '@/components/room/VisitorStatsModal'
+import { CreditsModal } from '@/components/room/CreditsModal'
+import { PetInfoModal } from '@/components/room/PetInfoModal'
 import { useUiStore } from '@/stores/uiStore'
 import { useAnalyticsTracker } from '@/hooks/useAnalyticsTracker'
 
@@ -23,17 +25,34 @@ function EscapeHandler() {
   const setSettingsOpen = useUiStore((s) => s.setSettingsOpen)
   const visitorStatsOpen = useUiStore((s) => s.visitorStatsOpen)
   const setVisitorStatsOpen = useUiStore((s) => s.setVisitorStatsOpen)
+  const creditsOpen = useUiStore((s) => s.creditsOpen)
+  const setCreditsOpen = useUiStore((s) => s.setCreditsOpen)
+  const petPanelOpen = useUiStore((s) => s.petPanelOpen)
+  const setPetPanelOpen = useUiStore((s) => s.setPetPanelOpen)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (visitorStatsOpen) setVisitorStatsOpen(false)
+      if (creditsOpen) setCreditsOpen(false)
+      else if (petPanelOpen) setPetPanelOpen(false)
+      else if (visitorStatsOpen) setVisitorStatsOpen(false)
       else if (settingsOpen) setSettingsOpen(false)
       else if (focus) setFocus(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [focus, setFocus, settingsOpen, setSettingsOpen, visitorStatsOpen, setVisitorStatsOpen])
+  }, [
+    focus,
+    setFocus,
+    settingsOpen,
+    setSettingsOpen,
+    visitorStatsOpen,
+    setVisitorStatsOpen,
+    creditsOpen,
+    setCreditsOpen,
+    petPanelOpen,
+    setPetPanelOpen,
+  ])
   return null
 }
 
@@ -47,13 +66,17 @@ export function Layout() {
   const setFocus = useUiStore((s) => s.setFocus)
   const setSettingsOpen = useUiStore((s) => s.setSettingsOpen)
   const setVisitorStatsOpen = useUiStore((s) => s.setVisitorStatsOpen)
+  const setCreditsOpen = useUiStore((s) => s.setCreditsOpen)
+  const setPetPanelOpen = useUiStore((s) => s.setPetPanelOpen)
 
   useEffect(() => {
     setFocus(null)
-    // Never carry an open settings or stats dialog across a route change
+    // Never carry an open modal or settings dialog across a route change
     setSettingsOpen(false)
     setVisitorStatsOpen(false)
-  }, [pathname, setFocus, setSettingsOpen, setVisitorStatsOpen])
+    setCreditsOpen(false)
+    setPetPanelOpen(false)
+  }, [pathname, setFocus, setSettingsOpen, setVisitorStatsOpen, setCreditsOpen, setPetPanelOpen])
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -67,6 +90,8 @@ export function Layout() {
       {!isLanding && !isRoom && <BackToTop />}
       <SettingsPanel />
       <VisitorStatsModal />
+      <CreditsModal />
+      <PetInfoModal />
     </div>
   )
 }

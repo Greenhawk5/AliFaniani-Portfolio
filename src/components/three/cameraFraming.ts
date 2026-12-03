@@ -239,3 +239,56 @@ export function calculateResponsiveFraming(
     targetPos: new THREE.Vector3().copy(profile.target),
   }
 }
+
+export interface OrbitPoseResult {
+  cameraPos: THREE.Vector3
+  lookTarget: THREE.Vector3
+}
+
+/**
+ * Computes the room-overview camera position and look target from user orbit
+ * angles and pinch-zoom multiplier.
+ *
+ * Vertical pitch convention (consistent with FreeCamRig):
+ * - Negative orbitPitch (downward drag, +dy): tilts the camera's view UPWARD
+ *   toward the upper walls/ceiling while keeping the camera safely above floor.
+ * - Positive orbitPitch (upward drag, -dy): raises the camera and tilts the
+ *   view DOWNWARD toward the desk and floor.
+ */
+export function computeOrbitPose(
+  anchor: THREE.Vector3,
+  baseTarget: THREE.Vector3,
+  orbitYaw: number,
+  orbitPitch: number,
+  orbitDistMult: number,
+  parallaxX = 0,
+  parallaxY = 0
+): OrbitPoseResult {
+  const baseDelta = new THREE.Vector3().subVectors(anchor, baseTarget)
+  const baseLen = Math.max(baseDelta.length(), 0.001)
+  const baseDist = baseLen * orbitDistMult
+
+  const baseYaw = Math.atan2(baseDelta.x, baseDelta.z)
+  const basePitch = Math.asin(THREE.MathUtils.clamp(baseDelta.y / baseLen, -1, 1))
+
+  const curYaw = baseYaw + orbitYaw
+  const pitchFactor = orbitPitch < 0 ? orbitPitch * 0.72 : orbitPitch
+  const curPitch = THREE.MathUtils.clamp(basePitch + pitchFactor, -0.15, 0.85)
+
+  const lookTargetYOffset = orbitPitch < 0 ? -orbitPitch * 6.5 : -orbitPitch * 1.4
+  const lookTarget = new THREE.Vector3(
+    baseTarget.x,
+    baseTarget.y + lookTargetYOffset,
+    baseTarget.z
+  )
+
+  const cosP = Math.cos(curPitch)
+  const camX = baseTarget.x + baseDist * Math.sin(curYaw) * cosP + parallaxX
+  const camY = Math.max(baseTarget.y + baseDist * Math.sin(curPitch) + parallaxY * 0.6, 1.1)
+  const camZ = baseTarget.z + baseDist * Math.cos(curYaw) * cosP
+
+  return {
+    cameraPos: new THREE.Vector3(camX, camY, camZ),
+    lookTarget,
+  }
+}

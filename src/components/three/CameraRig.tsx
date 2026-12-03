@@ -9,11 +9,13 @@ import {
   BASE_TARGET,
   INTRO_POS,
   calculateResponsiveFraming,
+  computeOrbitPose,
 } from './cameraFraming'
 
 const _dir = new THREE.Vector3()
 const DRAG_SUPPRESS_PX = 8
 const ORBIT_SENSITIVITY = 0.0035
+const ORBIT_DAMP = 14
 
 export function CameraRig() {
   const camera = useThree((s) => s.camera)
@@ -34,11 +36,14 @@ export function CameraRig() {
   const fovTween = useRef<gsap.core.Tween | null>(null)
   const firstFocusRun = useRef(true)
 
-  // Touch orbit state for default camera exploration
+  // Orbit & touch exploration state for default camera overview
   const orbitState = useRef({
     orbitYaw: 0,
     orbitPitch: 0,
     orbitDistMult: 1.0,
+    smoothYaw: 0,
+    smoothPitch: 0,
+    smoothDistMult: 1.0,
     dragging: false,
     dragDistance: 0,
     lastX: 0,
@@ -106,6 +111,9 @@ export function CameraRig() {
       orbitState.current.orbitYaw = 0
       orbitState.current.orbitPitch = 0
       orbitState.current.orbitDistMult = 1.0
+      orbitState.current.smoothYaw = 0
+      orbitState.current.smoothPitch = 0
+      orbitState.current.smoothDistMult = 1.0
       offset.current.set(0, 0)
 
       const duration = 1.55
@@ -301,8 +309,9 @@ export function CameraRig() {
       persp.updateProjectionMatrix()
     }
 
-    // Parallax logic: subtle mouse tilt on desktop only when at rest in room overview
-    const parallax = motionMode === 'full' && !isTouch && !focus && !isMoving
+    // Parallax logic: subtle mouse tilt on desktop only when at rest in room overview (paused while dragging)
+    const s = orbitState.current
+    const parallax = motionMode === 'full' && !isTouch && !focus && !isMoving && !s.dragging
     const targetX = parallax ? pointer.x * 0.42 : 0
     const targetY = parallax ? -pointer.y * 0.2 : 0
     const k = 1 - Math.exp(-dt * 3.5)
@@ -310,23 +319,34 @@ export function CameraRig() {
     offset.current.y += (targetY - offset.current.y) * k
 
     if (!focus && !isMoving) {
-      // Room Overview at rest: Combine base anchor with user touch orbit rotation & distance
-      const s = orbitState.current
-      const lookTarget = look.current
+      // Room Overview at rest: smoothly damp orbit angles & distance, then compute pose
+      if (motionMode === 'reduced') {
+        s.smoothYaw = s.orbitYaw
+        s.smoothPitch = s.orbitPitch
+        s.smoothDistMult = s.orbitDistMult
+      } else {
+        const clampedDt = Math.min(dt, 0.05)
+        s.smoothYaw = THREE.MathUtils.damp(s.smoothYaw, s.orbitYaw, ORBIT_DAMP, clampedDt)
+        s.smoothPitch = THREE.MathUtils.damp(s.smoothPitch, s.orbitPitch, ORBIT_DAMP, clampedDt)
+        s.smoothDistMult = THREE.MathUtils.damp(
+          s.smoothDistMult,
+          s.orbitDistMult,
+          ORBIT_DAMP,
+          clampedDt
+        )
+      }
 
-      // Convert base position delta into spherical offset
-      const baseDelta = new THREE.Vector3().subVectors(anchor.current, lookTarget)
-      const baseDist = baseDelta.length() * s.orbitDistMult
+      const { cameraPos, lookTarget } = computeOrbitPose(
+        anchor.current,
+        look.current,
+        s.smoothYaw,
+        s.smoothPitch,
+        s.smoothDistMult,
+        offset.current.x,
+        offset.current.y
+      )
 
-      const curYaw = Math.atan2(baseDelta.x, baseDelta.z) + s.orbitYaw
-      const curPitch = Math.asin(THREE.MathUtils.clamp(baseDelta.y / Math.max(baseDist, 0.001), -1, 1)) + s.orbitPitch
-
-      const cosP = Math.cos(curPitch)
-      const camX = lookTarget.x + baseDist * Math.sin(curYaw) * cosP + offset.current.x
-      const camY = Math.max(lookTarget.y + baseDist * Math.sin(curPitch) + offset.current.y * 0.6, 0.6)
-      const camZ = lookTarget.z + baseDist * Math.cos(curYaw) * cosP
-
-      camera.position.set(camX, camY, camZ)
+      camera.position.copy(cameraPos)
       camera.lookAt(lookTarget)
     } else {
       // Focused on specific object OR in active cinematic transition:

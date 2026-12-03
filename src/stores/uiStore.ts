@@ -11,6 +11,8 @@ export interface BoardNavSignal {
 interface UiState {
   settingsOpen: boolean
   visitorStatsOpen: boolean
+  creditsOpen: boolean
+  petPanelOpen: boolean
   focus: FocusTarget | null
   isCameraMoving: boolean
   boardNav: BoardNavSignal | null
@@ -26,6 +28,10 @@ interface UiState {
   toggleSettings: () => void
   setVisitorStatsOpen: (open: boolean) => void
   toggleVisitorStats: () => void
+  setCreditsOpen: (open: boolean) => void
+  toggleCredits: () => void
+  setPetPanelOpen: (open: boolean) => void
+  togglePetPanel: () => void
   setFocus: (focus: FocusTarget | null) => void
   setIsCameraMoving: (isCameraMoving: boolean) => void
   setHoveredLabel: (label: string | null) => void
@@ -40,6 +46,8 @@ interface UiState {
 export const useUiStore = create<UiState>((set) => ({
   settingsOpen: false,
   visitorStatsOpen: false,
+  creditsOpen: false,
+  petPanelOpen: false,
   focus: null,
   isCameraMoving: false,
   boardNav: null,
@@ -52,10 +60,42 @@ export const useUiStore = create<UiState>((set) => ({
   lampOn: true,
   signOn: true,
   keyboardHue: 0.36,
-  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
-  toggleSettings: () => set((s) => ({ settingsOpen: !s.settingsOpen })),
-  setVisitorStatsOpen: (visitorStatsOpen) => set({ visitorStatsOpen }),
-  toggleVisitorStats: () => set((s) => ({ visitorStatsOpen: !s.visitorStatsOpen })),
+  setSettingsOpen: (settingsOpen) =>
+    set(settingsOpen ? { settingsOpen: true, creditsOpen: false, petPanelOpen: false, visitorStatsOpen: false } : { settingsOpen: false }),
+  toggleSettings: () =>
+    set((s) => {
+      const next = !s.settingsOpen
+      return next
+        ? { settingsOpen: true, creditsOpen: false, petPanelOpen: false, visitorStatsOpen: false }
+        : { settingsOpen: false }
+    }),
+  setVisitorStatsOpen: (visitorStatsOpen) =>
+    set(visitorStatsOpen ? { visitorStatsOpen: true, creditsOpen: false, petPanelOpen: false, settingsOpen: false } : { visitorStatsOpen: false }),
+  toggleVisitorStats: () =>
+    set((s) => {
+      const next = !s.visitorStatsOpen
+      return next
+        ? { visitorStatsOpen: true, creditsOpen: false, petPanelOpen: false, settingsOpen: false }
+        : { visitorStatsOpen: false }
+    }),
+  setCreditsOpen: (creditsOpen) =>
+    set(creditsOpen ? { creditsOpen: true, petPanelOpen: false, settingsOpen: false, visitorStatsOpen: false } : { creditsOpen: false }),
+  toggleCredits: () =>
+    set((s) => {
+      const next = !s.creditsOpen
+      return next
+        ? { creditsOpen: true, petPanelOpen: false, settingsOpen: false, visitorStatsOpen: false }
+        : { creditsOpen: false }
+    }),
+  setPetPanelOpen: (petPanelOpen) =>
+    set(petPanelOpen ? { petPanelOpen: true, creditsOpen: false, settingsOpen: false, visitorStatsOpen: false } : { petPanelOpen: false }),
+  togglePetPanel: () =>
+    set((s) => {
+      const next = !s.petPanelOpen
+      return next
+        ? { petPanelOpen: true, creditsOpen: false, settingsOpen: false, visitorStatsOpen: false }
+        : { petPanelOpen: false }
+    }),
   setFocus: (focus) => set({ focus }),
   setIsCameraMoving: (isCameraMoving) => set({ isCameraMoving }),
   setHoveredLabel: (hoveredLabel) => set({ hoveredLabel }),

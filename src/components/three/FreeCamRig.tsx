@@ -31,6 +31,8 @@ const BLOCKERS: THREE.Box3[] = [
   new THREE.Box3(new THREE.Vector3(0.56, 0.0, 1.31), new THREE.Vector3(1.44, 0.47, 2.19)), // coffee table
   new THREE.Box3(new THREE.Vector3(3.7, 0.0, 0.6), new THREE.Vector3(4.2, 1.8, 1.1)), // floor lamp
   new THREE.Box3(new THREE.Vector3(-4.6, 1.3, -1.5), new THREE.Vector3(-4.05, 2.8, 1.8)), // wall shelf
+  new THREE.Box3(new THREE.Vector3(-4.1, 0.0, 2.25), new THREE.Vector3(-3.4, 0.25, 2.95)), // cat bed
+  new THREE.Box3(new THREE.Vector3(-4.2, 0.0, 1.25), new THREE.Vector3(-3.85, 0.28, 2.05)), // pet food & water bowls
 ]
 
 const KEY_ALIASES: Record<string, 'w' | 'a' | 's' | 'd' | 'q' | 'e' | 'shift'> = {

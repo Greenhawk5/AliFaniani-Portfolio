@@ -12,6 +12,9 @@ import { NeonSign } from './NeonSign'
 import { DigitalClock } from './DigitalClock'
 import { ProjectBoard } from './ProjectBoard'
 import { DustParticles } from './DustParticles'
+import { CatBed } from './pet/CatBed'
+import { FoodWaterStation } from './pet/FoodWaterStation'
+import { LivingCat } from './pet/LivingCat'
 
 export function Experience() {
   return (
@@ -29,6 +32,9 @@ export function Experience() {
       <NeonSign />
       <DigitalClock />
       <ProjectBoard />
+      <CatBed />
+      <FoodWaterStation />
+      <LivingCat />
       <DustParticles />
     </group>
   )

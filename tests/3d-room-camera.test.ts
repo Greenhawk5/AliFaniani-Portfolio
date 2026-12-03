@@ -4,6 +4,7 @@ import {
   computeResponsiveFov,
   calculateFitDistance,
   calculateResponsiveFraming,
+  computeOrbitPose,
   FRAMING_PROFILES,
   ROOM_BOUNDS_MIN,
   ROOM_BOUNDS_MAX,
@@ -384,6 +385,59 @@ describe('3D Room Responsive Camera Architecture & Framing System', () => {
       expect(useFreecamStore.getState().moveX).toBe(0)
       expect(useFreecamStore.getState().moveY).toBe(0)
       expect(useFreecamStore.getState().elevate).toBe(0)
+    })
+  })
+
+  describe('Phase 2 — Default CameraRig Vertical Orbit Pitch & Zoom Invariance', () => {
+    it('tilts view upward toward upper walls/ceiling when dragging downward (orbitPitch < 0) without slamming floor', () => {
+      const rest = computeOrbitPose(BASE_POS, BASE_TARGET, 0, 0, 1.0)
+      const restDir = new THREE.Vector3().subVectors(rest.lookTarget, rest.cameraPos).normalize()
+
+      const lookUp = computeOrbitPose(BASE_POS, BASE_TARGET, 0, -0.35, 1.0)
+      const upDir = new THREE.Vector3().subVectors(lookUp.lookTarget, lookUp.cameraPos).normalize()
+
+      // Downward drag lifts view pitch clearly upward and brings upper walls into view
+      expect(upDir.y).toBeGreaterThan(restDir.y)
+      expect(upDir.y).toBeGreaterThan(0.14)
+      expect(lookUp.lookTarget.y).toBeGreaterThan(BASE_TARGET.y)
+      expect(lookUp.cameraPos.y).toBeGreaterThanOrEqual(1.1)
+
+      // Upper wall point moves downward on screen while floor does not surge upward
+      const camRest = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 80)
+      camRest.position.copy(rest.cameraPos)
+      camRest.lookAt(rest.lookTarget)
+      camRest.updateMatrixWorld()
+
+      const camUp = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 80)
+      camUp.position.copy(lookUp.cameraPos)
+      camUp.lookAt(lookUp.lookTarget)
+      camUp.updateMatrixWorld()
+
+      const upperWall = new THREE.Vector3(0, 4.2, -4.4)
+      const frontRug = new THREE.Vector3(1.0, 0.01, 1.75)
+      expect(upperWall.clone().project(camUp).y).toBeLessThan(upperWall.clone().project(camRest).y)
+      expect(frontRug.clone().project(camUp).y).toBeLessThan(frontRug.clone().project(camRest).y)
+    })
+
+    it('rotates view downward toward desk/floor when dragging upward (orbitPitch > 0) and preserves horizontal yaw + zoom invariance', () => {
+      const rest = computeOrbitPose(BASE_POS, BASE_TARGET, 0, 0, 1.0)
+      const restDir = new THREE.Vector3().subVectors(rest.lookTarget, rest.cameraPos).normalize()
+
+      const lookDown = computeOrbitPose(BASE_POS, BASE_TARGET, 0, 0.45, 1.0)
+      const downDir = new THREE.Vector3().subVectors(lookDown.lookTarget, lookDown.cameraPos).normalize()
+
+      expect(downDir.y).toBeLessThan(restDir.y)
+      expect(lookDown.cameraPos.y).toBeGreaterThan(rest.cameraPos.y)
+
+      // Zooming (orbitDistMult) preserves resting pitch angle instead of distorting basePitch
+      const zoomedIn = computeOrbitPose(BASE_POS, BASE_TARGET, 0, 0, 0.75)
+      const zoomedInDir = new THREE.Vector3().subVectors(zoomedIn.lookTarget, zoomedIn.cameraPos).normalize()
+      expect(zoomedInDir.y).toBeCloseTo(restDir.y, 3)
+
+      // Horizontal yaw remains intact
+      const yawed = computeOrbitPose(BASE_POS, BASE_TARGET, -0.5, 0, 1.0)
+      expect(yawed.cameraPos.x).toBeLessThan(rest.cameraPos.x)
+      expect(yawed.cameraPos.y).toBeCloseTo(rest.cameraPos.y, 4)
     })
   })
 })
