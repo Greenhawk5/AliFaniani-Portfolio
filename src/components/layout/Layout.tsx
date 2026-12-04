@@ -7,6 +7,7 @@ import { SettingsPanel } from './SettingsPanel'
 import { VisitorStatsModal } from '@/components/room/VisitorStatsModal'
 import { CreditsModal } from '@/components/room/CreditsModal'
 import { PetInfoModal } from '@/components/room/PetInfoModal'
+import { PetStationModal } from '@/components/room/PetStationModal'
 import { useUiStore } from '@/stores/uiStore'
 import { useAnalyticsTracker } from '@/hooks/useAnalyticsTracker'
 
@@ -29,12 +30,15 @@ function EscapeHandler() {
   const setCreditsOpen = useUiStore((s) => s.setCreditsOpen)
   const petPanelOpen = useUiStore((s) => s.petPanelOpen)
   const setPetPanelOpen = useUiStore((s) => s.setPetPanelOpen)
+  const stationPanel = useUiStore((s) => s.stationPanel)
+  const setStationPanel = useUiStore((s) => s.setStationPanel)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (creditsOpen) setCreditsOpen(false)
       else if (petPanelOpen) setPetPanelOpen(false)
+      else if (stationPanel) setStationPanel(null)
       else if (visitorStatsOpen) setVisitorStatsOpen(false)
       else if (settingsOpen) setSettingsOpen(false)
       else if (focus) setFocus(null)
@@ -52,6 +56,8 @@ function EscapeHandler() {
     setCreditsOpen,
     petPanelOpen,
     setPetPanelOpen,
+    stationPanel,
+    setStationPanel,
   ])
   return null
 }
@@ -68,6 +74,7 @@ export function Layout() {
   const setVisitorStatsOpen = useUiStore((s) => s.setVisitorStatsOpen)
   const setCreditsOpen = useUiStore((s) => s.setCreditsOpen)
   const setPetPanelOpen = useUiStore((s) => s.setPetPanelOpen)
+  const setStationPanel = useUiStore((s) => s.setStationPanel)
 
   useEffect(() => {
     setFocus(null)
@@ -76,7 +83,16 @@ export function Layout() {
     setVisitorStatsOpen(false)
     setCreditsOpen(false)
     setPetPanelOpen(false)
-  }, [pathname, setFocus, setSettingsOpen, setVisitorStatsOpen, setCreditsOpen, setPetPanelOpen])
+    setStationPanel(null)
+  }, [
+    pathname,
+    setFocus,
+    setSettingsOpen,
+    setVisitorStatsOpen,
+    setCreditsOpen,
+    setPetPanelOpen,
+    setStationPanel,
+  ])
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -92,6 +108,7 @@ export function Layout() {
       <VisitorStatsModal />
       <CreditsModal />
       <PetInfoModal />
+      <PetStationModal />
     </div>
   )
 }

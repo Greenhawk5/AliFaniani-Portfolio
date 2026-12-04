@@ -27,6 +27,7 @@ export interface PetUiSnapshot {
 interface PetControllerActions {
   patCat: () => void
   callToBowls: () => void
+  callToActivity: (activity: PetActivityId) => void
   refreshSchedule: () => ScheduleSnapshot | null
 }
 
@@ -72,10 +73,11 @@ export function buildPetUiSnapshot(
 ): PetUiSnapshot {
   const spec = PET_ACTIVITIES[activityId]
   const isMoving = mode === 'walking' || mode === 'hopping'
+  const movingVerb = mode === 'hopping' ? 'Jumping to' : 'Walking to'
   return {
     name: CAT_PROFILE.name,
     statusText: isMoving ? 'Active' : spec.statusText,
-    activityLabel: isMoving ? `Walking to ${spec.locationLabel}` : spec.label,
+    activityLabel: isMoving ? `${movingVerb} ${spec.locationLabel}` : spec.label,
     locationLabel: spec.locationLabel,
     activityId,
     phase: schedule.phase,

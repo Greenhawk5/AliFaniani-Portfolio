@@ -388,46 +388,58 @@ describe('3D Room Responsive Camera Architecture & Framing System', () => {
     })
   })
 
+  describe('Phase 4 — Pet Prop Camera Framing Bounds', () => {
+    it('frames catBed, foodBowl, and waterBowl cleanly inside room bounds across desktop and portrait phone', () => {
+      for (const target of ['catBed', 'foodBowl', 'waterBowl'] as const) {
+        for (const aspect of [16 / 9, 414 / 939]) {
+          const framing = calculateResponsiveFraming(target, aspect)
+          expect(framing.cameraPos.x).toBeGreaterThan(ROOM_BOUNDS_MIN.x)
+          expect(framing.cameraPos.x).toBeLessThan(ROOM_BOUNDS_MAX.x)
+          expect(framing.cameraPos.y).toBeGreaterThanOrEqual(ROOM_BOUNDS_MIN.y)
+          expect(framing.cameraPos.z).toBeLessThan(ROOM_BOUNDS_MAX.z)
+        }
+      }
+    })
+  })
+
   describe('Phase 2 — Default CameraRig Vertical Orbit Pitch & Zoom Invariance', () => {
-    it('tilts view upward toward upper walls/ceiling when dragging downward (orbitPitch < 0) without slamming floor', () => {
+    it('tilts view downward toward floor/rug when dragging downward (orbitPitch < 0)', () => {
       const rest = computeOrbitPose(BASE_POS, BASE_TARGET, 0, 0, 1.0)
       const restDir = new THREE.Vector3().subVectors(rest.lookTarget, rest.cameraPos).normalize()
 
-      const lookUp = computeOrbitPose(BASE_POS, BASE_TARGET, 0, -0.35, 1.0)
-      const upDir = new THREE.Vector3().subVectors(lookUp.lookTarget, lookUp.cameraPos).normalize()
+      const lookDown = computeOrbitPose(BASE_POS, BASE_TARGET, 0, -0.35, 1.0)
+      const downDir = new THREE.Vector3().subVectors(lookDown.lookTarget, lookDown.cameraPos).normalize()
 
-      // Downward drag lifts view pitch clearly upward and brings upper walls into view
-      expect(upDir.y).toBeGreaterThan(restDir.y)
-      expect(upDir.y).toBeGreaterThan(0.14)
-      expect(lookUp.lookTarget.y).toBeGreaterThan(BASE_TARGET.y)
-      expect(lookUp.cameraPos.y).toBeGreaterThanOrEqual(1.1)
+      // Downward drag pitches view downward toward the floor and lowers lookTarget.y
+      expect(downDir.y).toBeLessThan(restDir.y)
+      expect(lookDown.lookTarget.y).toBeLessThan(BASE_TARGET.y)
+      expect(lookDown.cameraPos.y).toBeGreaterThanOrEqual(rest.cameraPos.y)
 
-      // Upper wall point moves downward on screen while floor does not surge upward
+      // Upper wall point shifts higher on screen (less ceiling), rug shifts slightly down into central view
       const camRest = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 80)
       camRest.position.copy(rest.cameraPos)
       camRest.lookAt(rest.lookTarget)
       camRest.updateMatrixWorld()
 
-      const camUp = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 80)
-      camUp.position.copy(lookUp.cameraPos)
-      camUp.lookAt(lookUp.lookTarget)
-      camUp.updateMatrixWorld()
+      const camDown = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 80)
+      camDown.position.copy(lookDown.cameraPos)
+      camDown.lookAt(lookDown.lookTarget)
+      camDown.updateMatrixWorld()
 
       const upperWall = new THREE.Vector3(0, 4.2, -4.4)
-      const frontRug = new THREE.Vector3(1.0, 0.01, 1.75)
-      expect(upperWall.clone().project(camUp).y).toBeLessThan(upperWall.clone().project(camRest).y)
-      expect(frontRug.clone().project(camUp).y).toBeLessThan(frontRug.clone().project(camRest).y)
+      expect(upperWall.clone().project(camDown).y).toBeGreaterThan(upperWall.clone().project(camRest).y)
     })
 
-    it('rotates view downward toward desk/floor when dragging upward (orbitPitch > 0) and preserves horizontal yaw + zoom invariance', () => {
+    it('tilts view upward toward upper walls/ceiling when dragging upward (orbitPitch > 0) and preserves yaw + zoom', () => {
       const rest = computeOrbitPose(BASE_POS, BASE_TARGET, 0, 0, 1.0)
       const restDir = new THREE.Vector3().subVectors(rest.lookTarget, rest.cameraPos).normalize()
 
-      const lookDown = computeOrbitPose(BASE_POS, BASE_TARGET, 0, 0.45, 1.0)
-      const downDir = new THREE.Vector3().subVectors(lookDown.lookTarget, lookDown.cameraPos).normalize()
+      const lookUp = computeOrbitPose(BASE_POS, BASE_TARGET, 0, 0.35, 1.0)
+      const upDir = new THREE.Vector3().subVectors(lookUp.lookTarget, lookUp.cameraPos).normalize()
 
-      expect(downDir.y).toBeLessThan(restDir.y)
-      expect(lookDown.cameraPos.y).toBeGreaterThan(rest.cameraPos.y)
+      expect(upDir.y).toBeGreaterThan(restDir.y)
+      expect(lookUp.lookTarget.y).toBeGreaterThan(BASE_TARGET.y)
+      expect(lookUp.cameraPos.y).toBeGreaterThanOrEqual(1.1)
 
       // Zooming (orbitDistMult) preserves resting pitch angle instead of distorting basePitch
       const zoomedIn = computeOrbitPose(BASE_POS, BASE_TARGET, 0, 0, 0.75)

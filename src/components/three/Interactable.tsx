@@ -10,6 +10,9 @@ const FOCUSABLE: ReadonlySet<string> = new Set([
   'projectBoard',
   'socialBoard',
   'visitorCounter',
+  'catBed',
+  'foodBowl',
+  'waterBowl',
 ])
 
 interface InteractableProps {
@@ -40,6 +43,7 @@ export function Interactable({ id, label, focusable, onActivate, children }: Int
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
+    if (e.delta > 6) return
     // Cinematic focus transitions are a Default-camera feature. In Free Cam
     // the user owns the camera, so prop interactions (like the PC RGB toggle)
     // keep working but nothing is allowed to move the view.

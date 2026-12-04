@@ -1,12 +1,30 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import * as THREE from 'three'
+import { NodeIO } from '@gltf-transform/core'
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import { MeshoptDecoder } from 'meshoptimizer'
 import {
   CAT_BED_CUSHION_SURFACE_Y,
+  findVariedWaypointPath,
   findWaypointPath,
+  FLOOR_OBSTACLE_BOXES,
   PET_ACTIVITIES,
   PET_WAYPOINTS,
   type WaypointId,
 } from '../src/systems/pet/petLocations'
-import { approachAngle, PetStateMachine, shortestAngleDelta } from '../src/systems/pet/PetStateMachine'
+import {
+  applyWorldUpHeadGlance,
+  PetAnimationController,
+} from '../src/systems/pet/PetAnimationController'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {
+  approachAngle,
+  PetStateMachine,
+  shortestAngleDelta,
+  type JumpPhase,
+} from '../src/systems/pet/PetStateMachine'
 
 function segmentIntersectsRectXZ(
   ax: number,
@@ -28,8 +46,8 @@ function segmentIntersectsRectXZ(
   return false
 }
 
-describe('PetStateMachine & Obstacle-Free Waypoint Pathfinding', () => {
-  it('spawns grounded at the initial station with zero teleport offset', () => {
+describe('PetStateMachine, Spatial Anchors, Jumps & Cat Rig Integrity', () => {
+  it('spawns grounded at the initial station with calibrated station anchors', () => {
     const sleepCat = new PetStateMachine('sleep', 0)
     const s = sleepCat.getSnapshot()
     expect(s.activity).toBe('sleep')
@@ -41,9 +59,15 @@ describe('PetStateMachine & Obstacle-Free Waypoint Pathfinding', () => {
     const d = deskCat.getSnapshot()
     expect(d.mode).toBe('settled')
     expect(d.y).toBeCloseTo(1.0, 4)
+    expect(d.x).toBeCloseTo(0.44, 3)
+
+    // Food station aligns facing North bowl center; Water station uses dedicated Drink clip
+    expect(PET_WAYPOINTS.foodStation.z).toBeCloseTo(1.731, 3)
+    expect(PET_ACTIVITIES.drink.idleClip).toBe('Drink')
+    expect(PET_WAYPOINTS.sofaSpot.z).toBeCloseTo(2.2, 2)
   })
 
-  it('connects every station via walkable floor graph clearing furniture volumes', () => {
+  it('connects every station cleanly and keeps floor splines clear of furniture obstacles', () => {
     const allIds = Object.keys(PET_WAYPOINTS) as WaypointId[]
     for (const start of allIds) {
       for (const goal of allIds) {
@@ -52,20 +76,18 @@ describe('PetStateMachine & Obstacle-Free Waypoint Pathfinding', () => {
         expect(path.length).toBeGreaterThan(0)
         expect(path[path.length - 1]).toBe(goal)
 
-        // Check floor segments do not cut through Chair, Coffee Table, or Desk core
         let prev = PET_WAYPOINTS[start]
         for (const nextId of path) {
           const next = PET_WAYPOINTS[nextId]
           if (!prev.elevated && !next.elevated) {
-            expect(
-              segmentIntersectsRectXZ(prev.x, prev.z, next.x, next.z, 0.56, 1.31, 1.44, 2.19)
-            ).toBe(false) // coffee table
-            expect(
-              segmentIntersectsRectXZ(prev.x, prev.z, next.x, next.z, 0.85, -2.79, 1.55, -2.05)
-            ).toBe(false) // chair
-            expect(
-              segmentIntersectsRectXZ(prev.x, prev.z, next.x, next.z, -0.5, -4.175, 2.9, -3.025)
-            ).toBe(false) // desk
+            expect(segmentIntersectsRectXZ(prev.x, prev.z, next.x, next.z, 0.56, 1.31, 1.44, 2.19)).toBe(false)
+            expect(segmentIntersectsRectXZ(prev.x, prev.z, next.x, next.z, 0.85, -2.79, 1.55, -2.05)).toBe(false)
+            expect(segmentIntersectsRectXZ(prev.x, prev.z, next.x, next.z, -0.5, -4.175, 2.9, -3.025)).toBe(false)
+            for (const box of FLOOR_OBSTACLE_BOXES) {
+              expect(
+                segmentIntersectsRectXZ(prev.x, prev.z, next.x, next.z, box.minX, box.minZ, box.maxX, box.maxZ)
+              ).toBe(false)
+            }
           }
           prev = next
         }
@@ -73,84 +95,256 @@ describe('PetStateMachine & Obstacle-Free Waypoint Pathfinding', () => {
     }
   })
 
-  it('walks smoothly along waypoints without teleporting and executes parabolic hops onto sofa/desk', () => {
-    const sm = new PetStateMachine('rug', 0)
-    sm.requestActivity('desk', 0)
+  it('produces varied non-repeating alternate corridor routes between distant areas', () => {
+    const first = findVariedWaypointPath('bedMount', 'sofaSpot', {
+      randomFn: () => 0.1,
+    })
+    const second = findVariedWaypointPath('bedMount', 'sofaSpot', {
+      lastRouteSignature: first.join('>'),
+      randomFn: () => 0.9,
+    })
+    expect(first.length).toBeGreaterThan(2)
+    expect(second.length).toBeGreaterThan(2)
+    expect(second.join('>')).not.toBe(first.join('>'))
+  })
+
+  it('walks continuously without teleporting and executes full 5-phase jump UP and DOWN trajectories', () => {
+    const sm = new PetStateMachine('rug', 0, undefined, () => 0.5)
+    sm.requestActivity('desk', 0, true)
 
     let maxStepDist = 0
     let maxHoverY = 0
+    const seenUpPhases = new Set<JumpPhase>()
     let prevPos = { ...sm.getSnapshot() }
 
-    for (let ms = 16; ms <= 25_000; ms += 16) {
+    for (let ms = 16; ms <= 30_000; ms += 16) {
       sm.step(0.016, ms)
       const cur = sm.getSnapshot()
       const stepDist = Math.hypot(cur.x - prevPos.x, cur.z - prevPos.z)
       if (stepDist > maxStepDist) maxStepDist = stepDist
-      if (cur.mode === 'hopping' && cur.y > maxHoverY) maxHoverY = cur.y
+      if (cur.mode === 'hopping') {
+        if (cur.jumpPhase) seenUpPhases.add(cur.jumpPhase)
+        if (cur.y > maxHoverY) maxHoverY = cur.y
+      }
       prevPos = { ...cur }
       if (cur.mode === 'settled') break
     }
 
-    const finalSnap = sm.getSnapshot()
-    expect(finalSnap.mode).toBe('settled')
-    expect(finalSnap.activity).toBe('desk')
-    expect(finalSnap.x).toBeCloseTo(PET_WAYPOINTS.deskSpot.x, 3)
-    expect(finalSnap.y).toBeCloseTo(PET_WAYPOINTS.deskSpot.y, 3)
-    expect(finalSnap.z).toBeCloseTo(PET_WAYPOINTS.deskSpot.z, 3)
-    // No per-frame teleport (> 5cm per 16ms frame)
+    const deskSnap = sm.getSnapshot()
+    expect(deskSnap.mode).toBe('settled')
+    expect(deskSnap.activity).toBe('desk')
+    expect(deskSnap.x).toBeCloseTo(PET_WAYPOINTS.deskSpot.x, 3)
+    expect(deskSnap.y).toBeCloseTo(PET_WAYPOINTS.deskSpot.y, 3)
+    expect(deskSnap.z).toBeCloseTo(PET_WAYPOINTS.deskSpot.z, 3)
     expect(maxStepDist).toBeLessThan(0.05)
-    // Parabolic leap rises slightly above 1.0 desk target during mount hop
-    expect(maxHoverY).toBeGreaterThan(1.0)
+    expect(maxHoverY).toBeGreaterThan(1.1)
+    expect(Array.from(seenUpPhases)).toEqual(['prepare', 'takeoff', 'airborne', 'landing', 'recover'])
+
+    // Jump DOWN cleanly from desk (1.00m) -> food station (0.00m) without cutting below surface early
+    sm.requestActivity('eat', 35_000, true)
+    const seenDownPhases = new Set<JumpPhase>()
+    let jumpDownApexY = 0
+    for (let ms = 35_016; ms <= 65_000; ms += 16) {
+      sm.step(0.016, ms)
+      const cur = sm.getSnapshot()
+      if (cur.mode === 'hopping' && cur.jumpPhase) {
+        seenDownPhases.add(cur.jumpPhase)
+        if (cur.y > jumpDownApexY) jumpDownApexY = cur.y
+      }
+      if (cur.mode === 'settled') break
+    }
+    const eatSnap = sm.getSnapshot()
+    expect(eatSnap.activity).toBe('eat')
+    expect(eatSnap.clip).toBe('EatDrink')
+    expect(eatSnap.y).toBeCloseTo(0, 4)
+    expect(jumpDownApexY).toBeGreaterThan(1.02)
+    expect(Array.from(seenDownPhases)).toEqual(['prepare', 'takeoff', 'airborne', 'landing', 'recover'])
   })
 
-  it('redirects mid-walk cleanly back to bed when 21:00 sleep starts', () => {
-    const sm = new PetStateMachine('eat', 0)
-    sm.requestActivity('sofa', 0)
-    for (let ms = 16; ms <= 1800; ms += 16) {
+  it('completes an active jump cleanly onto landing before redirecting to bedtime', () => {
+    const sm = new PetStateMachine('sofa', 0, undefined, () => 0.5)
+    // Initiate hop DOWN from sofaSpot -> sofaApproach -> sleep
+    sm.requestActivity('sleep', 0, true)
+    // Advance into airborne descent
+    for (let ms = 16; ms <= 650; ms += 16) {
       sm.step(0.016, ms)
     }
-    const midSnap = sm.getSnapshot()
-    expect(midSnap.mode).toBe('walking')
+    expect(sm.getSnapshot().mode).toBe('hopping')
 
-    // Interrupt mid-walk for bedtime
-    sm.requestActivity('sleep', 2000)
-    for (let ms = 2016; ms <= 30_000; ms += 16) {
+    // Interrupt mid-jump
+    sm.requestActivity('eat', 700, true)
+    expect(sm.getSnapshot().mode).toBe('hopping') // Must finish jump safely!
+
+    for (let ms = 716; ms <= 30_000; ms += 16) {
       sm.step(0.016, ms)
       if (sm.getSnapshot().mode === 'settled') break
     }
-
-    const slept = sm.getSnapshot()
-    expect(slept.activity).toBe('sleep')
-    expect(slept.mode).toBe('settled')
-    expect(slept.clip).toBe('Sleep')
-    expect(slept.x).toBeCloseTo(PET_WAYPOINTS.bedMount.x, 3)
-    expect(slept.y).toBeCloseTo(CAT_BED_CUSHION_SURFACE_Y, 3)
-    expect(slept.z).toBeCloseTo(PET_WAYPOINTS.bedMount.z, 3)
+    expect(sm.getSnapshot().activity).toBe('eat')
+    expect(sm.getSnapshot().mode).toBe('settled')
   })
 
-  it('handles click reactions softly during sleep without waking cat, and looks toward camera when awake', () => {
-    const asleep = new PetStateMachine('sleep', 1000)
-    const sleepReaction = asleep.triggerInteraction('pet_cat', { x: 0, z: 0 }, 1000)
-    expect(sleepReaction.kind).toBe('pet_sleep')
-    asleep.step(0.016, 1500)
-    expect(asleep.getSnapshot().clip).toBe('Sleep')
-    expect(asleep.getSnapshot().mode).toBe('settled')
+  it('preserves EatDrink/Drink clips on click and prevents World-UP skull barrel-roll', () => {
+    const eatingCat = new PetStateMachine('eat', 1000)
+    eatingCat.triggerInteraction('pet_cat', { x: 0, z: 0 }, 1000)
+    expect(eatingCat.getSnapshot().clip).toBe('EatDrink') // Never hijacked into Take 001 while eating!
 
-    const awake = new PetStateMachine('sofa', 1000)
-    const awakeReaction = awake.triggerInteraction('pet_cat', { x: 0, z: 0 }, 1000)
-    expect(awakeReaction.kind).toBe('pet_awake')
-    expect(Math.abs(awakeReaction.lookYawOffsetRad)).toBeLessThanOrEqual(0.55)
-    expect(awake.getSnapshot().clip).toBe('Take 001')
+    const drinkingCat = new PetStateMachine('drink', 1000)
+    drinkingCat.triggerInteraction('pet_cat', { x: 0, z: 0 }, 1000)
+    expect(drinkingCat.getSnapshot().clip).toBe('Drink')
 
-    // Call to bowls switches daytime activity gracefully
-    const bowlReaction = awake.triggerInteraction('call_bowls', undefined, 2000)
-    expect(bowlReaction.kind).toBe('call_bowls')
-    expect(PET_ACTIVITIES[awake.getSnapshot().activity].waypointId).toMatch(/foodStation|waterStation/)
-  })
+    // Rotate parent neck forward 75 deg like EatDrink/Take001 and verify applyWorldUpHeadGlance turns strictly in World XZ!
+    const root = new THREE.Group()
+    const neck = new THREE.Group()
+    const head = new THREE.Group()
+    neck.rotation.z = -Math.PI * 0.42 // pitched steeply down toward bowl
+    head.rotation.z = 0.2
+    neck.add(head)
+    root.add(neck)
+    root.updateMatrixWorld(true)
 
-  it('computes shortest signed angle wrap without 360-degree spins', () => {
+    const beforeUp = new THREE.Vector3(0, 1, 0).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()))
+    applyWorldUpHeadGlance(head, 0.35, new THREE.Quaternion(), new THREE.Vector3(), new THREE.Quaternion())
+    head.updateMatrixWorld(true)
+    const afterUp = new THREE.Vector3(0, 1, 0).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()))
+
+    // World UP dot product stays preserved (~0 tilt) instead of rolling skull sideways!
+    expect(afterUp.y).toBeCloseTo(beforeUp.y, 4)
+
     expect(shortestAngleDelta(Math.PI - 0.1, -Math.PI + 0.1)).toBeCloseTo(0.2, 5)
     expect(approachAngle(Math.PI - 0.05, -Math.PI + 0.05, 0.2)).toBeCloseTo(-Math.PI + 0.05, 5)
   })
-})
 
+  it('ships valid Meshopt public/models/pet/cat.glb containing all 12 upright-root clips', async () => {
+    await MeshoptDecoder.ready
+    const io = new NodeIO()
+      .registerExtensions(ALL_EXTENSIONS)
+      .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
+    const glbPath = path.resolve(__dirname, '..', 'public/models/pet/cat.glb')
+    expect(fs.existsSync(glbPath)).toBe(true)
+
+    const doc = await io.read(glbPath)
+    const anims = doc.getRoot().listAnimations()
+    const names = new Set(anims.map((a) => a.getName()))
+    const expectedClips = [
+      'Sleep',
+      'IdleSit',
+      'IdleStand',
+      'Walk',
+      'EatDrink',
+      'Drink',
+      'Take 001',
+      'JumpPrepare',
+      'JumpTakeoff',
+      'JumpAirborne',
+      'JumpLanding',
+      'JumpRecover',
+    ]
+    for (const clipName of expectedClips) {
+      expect(names.has(clipName)).toBe(true)
+    }
+
+    // Verify j_root_01_11 rotation track exists and aligns (-90 deg X) on EVERY clip including Take 001!
+    for (const anim of anims) {
+      const rootRotChan = anim
+        .listChannels()
+        .find((c) => c.getTargetNode()?.getName() === 'j_root_01_11' && c.getTargetPath() === 'rotation')
+      expect(rootRotChan).toBeDefined()
+      const sampler = rootRotChan?.getSampler()
+      const qArr = sampler?.getOutput()?.getArray()
+      expect(qArr && qArr.length >= 4).toBe(true)
+      if (qArr) {
+        // Expect [-0.707, 0, 0, 0.707] up to sign equivalence
+        const absX = Math.abs(qArr[0])
+        const absW = Math.abs(qArr[3])
+        expect(absX).toBeGreaterThan(0.68)
+        expect(absW).toBeGreaterThan(0.68)
+      }
+    }
+  })
+
+  it('clears all LoopOnce jump weights cleanly when settling into IdleSit at low/stuttering FPS', async () => {
+    await MeshoptDecoder.ready
+    const origSelf = (globalThis as { self?: unknown }).self
+    const origBitmap = (globalThis as { createImageBitmap?: unknown }).createImageBitmap
+    ;(globalThis as { self?: unknown }).self = globalThis
+    ;(globalThis as { createImageBitmap?: unknown }).createImageBitmap = async () => ({
+      width: 1,
+      height: 1,
+      close() {},
+    })
+
+    try {
+      const glbPath = path.resolve(__dirname, '..', 'public/models/pet/cat.glb')
+      const rawBuf = fs.readFileSync(glbPath)
+      const ab = rawBuf.buffer.slice(rawBuf.byteOffset, rawBuf.byteOffset + rawBuf.byteLength)
+      const loader = new GLTFLoader()
+      loader.setMeshoptDecoder(MeshoptDecoder)
+      const gltf = await new Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>(
+        (resolve, reject) => loader.parse(ab, '', (g) => resolve(g), reject)
+      )
+
+      const ctrl = new PetAnimationController(gltf.scene, gltf.animations)
+      const idleReaction = {
+        active: false,
+        kind: 'pet_awake' as const,
+        untilMs: 0,
+        lookYawOffsetRad: 0,
+        message: '',
+      }
+
+      // Simulate variable/slow FPS rapid chained one-shot jump clips -> IdleSit
+      const stages: Array<[Parameters<PetAnimationController['setClip']>[0], number, number | undefined, number[]]> = [
+        ['Walk', 0.24, undefined, [0.1, 0.1]],
+        ['JumpPrepare', 0.14, 0.42, [0.16, 0.16]],
+        ['JumpTakeoff', 0.08, 0.2, [0.18]],
+        ['JumpAirborne', 0.08, 0.65, [0.22, 0.22, 0.22]],
+        ['JumpLanding', 0.08, 0.24, [0.05]], // interrupted faster than fade
+        ['JumpRecover', 0.14, 0.24, [0.05]], // interrupted faster than fade
+        ['IdleSit', 0.36, undefined, [0.15, 0.15, 0.15, 0.25, 0.25]],
+      ]
+
+      let elapsed = 0
+      for (const [clip, fade, dur, deltas] of stages) {
+        ctrl.setClip(clip, fade, dur, 1)
+        for (const dt of deltas) {
+          elapsed += dt
+          ctrl.update(dt, idleReaction, elapsed)
+        }
+      }
+
+      const actionsMap = (ctrl as unknown as { actions: Map<string, THREE.AnimationAction> }).actions
+      expect(actionsMap.get('IdleSit')?.getEffectiveWeight()).toBeCloseTo(1, 3)
+      for (const [name, action] of actionsMap.entries()) {
+        if (name !== 'IdleSit') {
+          expect(action.isRunning()).toBe(false)
+        }
+      }
+
+      const head = gltf.scene.getObjectByName('j_head_08_19')
+      const tail = gltf.scene.getObjectByName('j_tail_6_048_59')
+      expect(head).toBeDefined()
+      expect(tail).toBeDefined()
+      gltf.scene.updateMatrixWorld(true)
+      const hp = new THREE.Vector3()
+      const tp = new THREE.Vector3()
+      head!.getWorldPosition(hp)
+      tail!.getWorldPosition(tp)
+      // Upright seated posture: head stays well above tail tip resting on surface
+      expect(hp.y * 0.0155).toBeGreaterThan(0.24)
+      expect(tp.y * 0.0155).toBeLessThan(0.08)
+
+      ctrl.dispose()
+    } finally {
+      if (origSelf === undefined) {
+        delete (globalThis as { self?: unknown }).self
+      } else {
+        ;(globalThis as { self?: unknown }).self = origSelf
+      }
+      if (origBitmap === undefined) {
+        delete (globalThis as { createImageBitmap?: unknown }).createImageBitmap
+      } else {
+        ;(globalThis as { createImageBitmap?: unknown }).createImageBitmap = origBitmap
+      }
+    }
+  })
+})

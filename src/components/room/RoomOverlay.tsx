@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useUiStore, type FocusTarget } from '@/stores/uiStore'
 import { useTimeStore } from '@/stores/timeStore'
@@ -16,12 +16,19 @@ import {
   ChevronRightIcon,
 } from '@/components/ui/icons'
 
+export const HINT_AUTO_DISMISS_MS = 15_000
+const HINT_REVEAL_DELAY_SEC = 2.6
+
 const FOCUS_TITLES: Record<string, string> = {
   monitor: 'Workstation Monitor',
   clock: 'Digital Wall Clock',
+  shelf: 'Display Shelf',
   projectBoard: 'Project Board',
   socialBoard: 'Social Board',
   visitorCounter: 'Visitor Statistics',
+  catBed: "Lumi's Bed",
+  foodBowl: 'Feeding Station',
+  waterBowl: 'Water Dispenser',
 }
 
 const BOARD_NAV_TARGETS: ReadonlySet<FocusTarget> = new Set(['projectBoard', 'socialBoard'])
@@ -29,6 +36,7 @@ const BOARD_NAV_TARGETS: ReadonlySet<FocusTarget> = new Set(['projectBoard', 'so
 export function RoomOverlay() {
   const [deviceNoteVisible, setDeviceNoteVisible] = useState(true)
   const hintVisible = useUiStore((s) => s.hintVisible)
+  const sceneReady = useUiStore((s) => s.sceneReady)
   const dismissHint = useUiStore((s) => s.dismissHint)
   const hoveredLabel = useUiStore((s) => s.hoveredLabel)
   const focus = useUiStore((s) => s.focus)
@@ -48,6 +56,25 @@ export function RoomOverlay() {
   const setCameraMode = useSettingsStore((s) => s.setCameraMode)
   const isTouch = useIsTouch()
   const verb = isTouch ? 'Tap' : 'click'
+
+  const canDisplayHint =
+    hintVisible &&
+    sceneReady &&
+    !focus &&
+    timeMode !== 'simulation' &&
+    cameraMode !== 'free'
+
+  // Start a single non-restarting 15s countdown only once the room hint is actually visible
+  useEffect(() => {
+    if (!canDisplayHint) return
+    const timerId = window.setTimeout(
+      () => {
+        useUiStore.getState().dismissHint()
+      },
+      HINT_REVEAL_DELAY_SEC * 1000 + HINT_AUTO_DISMISS_MS
+    )
+    return () => window.clearTimeout(timerId)
+  }, [canDisplayHint])
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
@@ -76,12 +103,12 @@ export function RoomOverlay() {
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {hintVisible && !focus && timeMode !== 'simulation' && (
+        {canDisplayHint && (
           <motion.div
             key="hint"
             initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0, transition: { delay: 2.6, duration: 0.6 } }}
-            exit={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0, transition: { delay: HINT_REVEAL_DELAY_SEC, duration: 0.6 } }}
+            exit={{ opacity: 0, y: 10, transition: { duration: 0.4 } }}
             className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 flex max-w-[92vw] -translate-x-1/2 items-center gap-2.5 rounded-2xl border border-edge-2 bg-panel/80 py-2 pr-2.5 pl-4 backdrop-blur-md sm:rounded-full"
           >
             <SparkleIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
@@ -184,7 +211,7 @@ export function RoomOverlay() {
         )}
       </AnimatePresence>
 
-      <div className="pointer-events-none absolute top-20 right-4 flex flex-col items-center gap-1.5 md:right-6">
+      <div className="pointer-events-none absolute top-20 right-4 flex flex-col items-end gap-1.5 md:right-6">
         <button
           onClick={toggleSettings}
           className="pointer-events-auto flex items-center gap-2 rounded-full border border-edge-2 bg-panel/80 px-3.5 py-2 backdrop-blur-md transition-colors hover:border-accent/40 cursor-pointer"
@@ -200,9 +227,10 @@ export function RoomOverlay() {
         <button
           type="button"
           onClick={toggleCredits}
-          className="pointer-events-auto rounded-full border border-edge-2 bg-panel/75 px-3 py-1 font-mono text-[10px] tracking-[0.18em] text-mist uppercase backdrop-blur-md transition-colors hover:border-accent/40 hover:text-accent cursor-pointer"
+          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-edge-2 bg-panel/80 px-3 py-1 font-mono text-[10px] tracking-[0.16em] text-mist uppercase backdrop-blur-md transition-colors hover:border-accent/40 hover:text-accent cursor-pointer"
           aria-label="Open 3D asset credits"
         >
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent/70" />
           Credits
         </button>
       </div>

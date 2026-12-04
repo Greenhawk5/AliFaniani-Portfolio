@@ -6,6 +6,8 @@ export type WaypointId =
   | 'hubWest'
   | 'hubCenter'
   | 'hubNorthWest'
+  | 'hubSouthCenter'
+  | 'hubEast'
   | 'treeSpot'
   | 'deskApproach'
   | 'deskSpot'
@@ -21,7 +23,13 @@ export type PetClipName =
   | 'IdleStand'
   | 'Walk'
   | 'EatDrink'
+  | 'Drink'
   | 'Take 001'
+  | 'JumpPrepare'
+  | 'JumpTakeoff'
+  | 'JumpAirborne'
+  | 'JumpLanding'
+  | 'JumpRecover'
 
 export type PetActivityId =
   | 'sleep'
@@ -102,6 +110,10 @@ export function yawFacingPoint(fromX: number, fromZ: number, toX: number, toZ: n
   return Math.atan2(-(toZ - fromZ), toX - fromX)
 }
 
+/**
+ * Calibrated room waypoints aligned against measured Three.js furniture & bowl coordinates.
+ * Nose reaches ~0.21m in EatDrink and ~0.23m in Drink ahead of Lumi's pivot along local +X.
+ */
 export const PET_WAYPOINTS: Record<WaypointId, PetWaypoint> = {
   bedMount: {
     id: 'bedMount',
@@ -113,23 +125,23 @@ export const PET_WAYPOINTS: Record<WaypointId, PetWaypoint> = {
   },
   bedApproach: {
     id: 'bedApproach',
-    x: -3.2,
+    x: -3.18,
     y: 0,
     z: 2.45,
   },
   foodStation: {
     id: 'foodStation',
-    x: -3.7,
+    x: -3.81,
     y: 0,
-    z: 1.82,
-    yaw: Math.PI, // Facing -X toward twin food bowls
+    z: 1.731, // Aligned to North bowl center [-4.021, 1.731], front paws clear of tray edge
+    yaw: Math.PI,
   },
   waterStation: {
     id: 'waterStation',
-    x: -3.7,
+    x: -3.735,
     y: 0,
-    z: 1.38,
-    yaw: Math.PI, // Facing -X toward water dispenser basin
+    z: 1.3805, // Aligned to water dispenser basin [-3.961, 1.381]
+    yaw: Math.PI,
   },
   hubWest: {
     id: 'hubWest',
@@ -141,7 +153,7 @@ export const PET_WAYPOINTS: Record<WaypointId, PetWaypoint> = {
     id: 'hubCenter',
     x: -1.1,
     y: 0,
-    z: -0.4,
+    z: -0.45,
   },
   hubNorthWest: {
     id: 'hubNorthWest',
@@ -149,25 +161,37 @@ export const PET_WAYPOINTS: Record<WaypointId, PetWaypoint> = {
     y: 0,
     z: -2.1,
   },
+  hubSouthCenter: {
+    id: 'hubSouthCenter',
+    x: -0.95,
+    y: 0,
+    z: 1.55,
+  },
+  hubEast: {
+    id: 'hubEast',
+    x: 1.45,
+    y: 0,
+    z: -0.2,
+  },
   treeSpot: {
     id: 'treeSpot',
-    x: -2.9,
+    x: -3.2,
     y: 0,
-    z: -3.15,
-    yaw: yawFacingPoint(-2.9, -3.15, -3.65, -3.6),
+    z: -3.28, // 0.55m from planter center [-3.65, -3.6], pot radius 0.20m
+    yaw: yawFacingPoint(-3.2, -3.28, -3.65, -3.6),
   },
   deskApproach: {
     id: 'deskApproach',
     x: -0.25,
     y: 0,
-    z: -2.65,
+    z: -2.55,
   },
   deskSpot: {
     id: 'deskSpot',
-    x: 0.45,
+    x: 0.44,
     y: 1.0,
-    z: -3.28,
-    yaw: yawFacingPoint(0.45, -3.28, 1.4, -2.2),
+    z: -3.32, // Clear wood deck zone between headset stand (-0.16, -3.23) and monitor (1.2, -3.8)
+    yaw: yawFacingPoint(0.44, -3.32, 1.4, -2.2),
     elevated: true,
   },
   rugEdgeSpot: {
@@ -179,7 +203,7 @@ export const PET_WAYPOINTS: Record<WaypointId, PetWaypoint> = {
   },
   rugSouth: {
     id: 'rugSouth',
-    x: 1.45,
+    x: 1.55,
     y: 0.025,
     z: 2.58,
   },
@@ -192,22 +216,22 @@ export const PET_WAYPOINTS: Record<WaypointId, PetWaypoint> = {
   },
   sofaApproach: {
     id: 'sofaApproach',
-    x: 2.35,
+    x: 2.32,
     y: 0.025,
-    z: 1.85,
+    z: 2.18, // Open rug lane directly in front of bare South sofa cushion
   },
   sofaSpot: {
     id: 'sofaSpot',
-    x: 3.02,
+    x: 3.06,
     y: 0.65,
-    z: 1.85,
-    yaw: yawFacingPoint(3.02, 1.85, 0.8, 1.6),
+    z: 2.2, // Clear bare South cushion (blanket covers North Z<=1.58, throw pillow behind at X=3.37)
+    yaw: yawFacingPoint(3.06, 2.2, 0.9, 1.85),
     elevated: true,
   },
 }
 
 const PET_EDGE_LIST: ReadonlyArray<readonly [WaypointId, WaypointId, number?]> = [
-  ['bedMount', 'bedApproach', 0.06],
+  ['bedMount', 'bedApproach', 0.08],
   ['bedApproach', 'foodStation'],
   ['bedApproach', 'hubWest'],
   ['foodStation', 'waterStation'],
@@ -215,16 +239,23 @@ const PET_EDGE_LIST: ReadonlyArray<readonly [WaypointId, WaypointId, number?]> =
   ['waterStation', 'hubWest'],
   ['hubWest', 'hubCenter'],
   ['hubWest', 'hubNorthWest'],
+  ['hubWest', 'hubSouthCenter'],
   ['hubWest', 'rugEdgeSpot'],
+  ['hubSouthCenter', 'rugEdgeSpot'],
+  ['hubSouthCenter', 'hubCenter'],
   ['rugEdgeSpot', 'rugSouth'],
   ['rugSouth', 'sofaApproach'],
-  ['sofaApproach', 'sofaSpot', 0.22],
+  ['sofaApproach', 'sofaSpot', 0.24],
   ['hubCenter', 'observeSpot'],
   ['hubCenter', 'hubNorthWest'],
+  ['hubCenter', 'hubEast'],
+  ['observeSpot', 'hubEast'],
+  ['observeSpot', 'deskApproach'],
+  ['hubEast', 'sofaApproach'],
+  ['hubEast', 'deskApproach'],
   ['hubNorthWest', 'treeSpot'],
   ['hubNorthWest', 'deskApproach'],
-  ['observeSpot', 'deskApproach'],
-  ['deskApproach', 'deskSpot', 0.28],
+  ['deskApproach', 'deskSpot', 0.3],
 ]
 
 export interface WaypointEdge {
@@ -254,9 +285,30 @@ export function getSegmentHopHeight(a: WaypointId, b: WaypointId): number {
   return edge?.hopHeight ?? 0
 }
 
-/** Shortest-cost waypoint path along clear obstacle-free room nodes (never teleports). */
-export function findWaypointPath(start: WaypointId, goal: WaypointId): WaypointId[] {
-  if (start === goal) return []
+/** Floor AABB furniture blockers used to verify walk segments stay strictly obstacle-free. */
+export const FLOOR_OBSTACLE_BOXES: ReadonlyArray<{
+  name: string
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+}> = [
+  { name: 'CoffeeTable', minX: 0.56, maxX: 1.44, minZ: 1.31, maxZ: 2.19 },
+  { name: 'SofaFootprint', minX: 2.62, maxX: 3.85, minZ: 0.82, maxZ: 2.74 },
+  { name: 'PlantPot', minX: -3.9, maxX: -3.4, minZ: -3.85, maxZ: -3.35 },
+  { name: 'FoodWaterBowls', minX: -4.25, maxX: -3.88, minZ: 1.24, maxZ: 1.98 },
+]
+
+function edgeKey(a: WaypointId, b: WaypointId): string {
+  return a < b ? `${a}|${b}` : `${b}|${a}`
+}
+
+function runDijkstra(
+  start: WaypointId,
+  goal: WaypointId,
+  edgeCostScale?: ReadonlyMap<string, number>
+): { path: WaypointId[]; cost: number } {
+  if (start === goal) return { path: [], cost: 0 }
 
   const dist = new Map<WaypointId, number>([[start, 0]])
   const prev = new Map<WaypointId, WaypointId>()
@@ -278,7 +330,8 @@ export function findWaypointPath(start: WaypointId, goal: WaypointId): WaypointI
 
     for (const edge of PET_GRAPH[current]) {
       if (!unvisited.has(edge.to)) continue
-      const alt = best + edge.cost
+      const mult = edgeCostScale?.get(edgeKey(current, edge.to)) ?? 1
+      const alt = best + edge.cost * mult
       if (alt < (dist.get(edge.to) ?? Infinity)) {
         dist.set(edge.to, alt)
         prev.set(edge.to, current)
@@ -292,7 +345,79 @@ export function findWaypointPath(start: WaypointId, goal: WaypointId): WaypointI
     path.unshift(cursor)
     cursor = prev.get(cursor)
   }
-  return cursor === start ? path : []
+  return cursor === start
+    ? { path, cost: dist.get(goal) ?? Infinity }
+    : { path: [], cost: Infinity }
+}
+
+/** Shortest-cost waypoint path along clear obstacle-free room nodes (never teleports). */
+export function findWaypointPath(start: WaypointId, goal: WaypointId): WaypointId[] {
+  return runDijkstra(start, goal).path
+}
+
+export interface VariedPathOptions {
+  lastRouteSignature?: string | null
+  randomFn?: () => number
+}
+
+/**
+ * Computes the primary shortest path plus plausible low-cost alternate floor routes,
+ * selecting a natural non-repeating route weighted by closeness to shortest distance.
+ */
+export function findVariedWaypointPath(
+  start: WaypointId,
+  goal: WaypointId,
+  options: VariedPathOptions = {}
+): WaypointId[] {
+  const { path: primary, cost: bestCost } = runDijkstra(start, goal)
+  if (primary.length <= 2) return primary
+
+  const randomFn = options.randomFn ?? Math.random
+  const candidates: Array<{ path: WaypointId[]; sig: string; weight: number }> = [
+    { path: primary, sig: primary.join('>'), weight: 1.0 },
+  ]
+  const seen = new Set<string>([candidates[0].sig])
+
+  // Explore alternate corridors by gently penalizing each internal flat floor edge once
+  const fullChain: WaypointId[] = [start, ...primary]
+  for (let i = 0; i < fullChain.length - 1; i++) {
+    const a = fullChain[i]
+    const b = fullChain[i + 1]
+    if (getSegmentHopHeight(a, b) > 0) continue
+
+    const penalties = new Map<string, number>([[edgeKey(a, b), 2.35]])
+    const alt = runDijkstra(start, goal, penalties)
+    if (alt.path.length === 0) continue
+
+    // Compute true unpenalized distance of alternate path
+    let trueCost = 0
+    const altChain = [start, ...alt.path]
+    for (let j = 0; j < altChain.length - 1; j++) {
+      const e = PET_GRAPH[altChain[j]].find((ed) => ed.to === altChain[j + 1])
+      trueCost += e?.cost ?? Infinity
+    }
+
+    const sig = alt.path.join('>')
+    if (!seen.has(sig) && trueCost <= bestCost * 1.42) {
+      seen.add(sig)
+      const ratio = bestCost / Math.max(0.001, trueCost)
+      candidates.push({ path: alt.path, sig, weight: Math.max(0.25, ratio * 0.85) })
+    }
+  }
+
+  const nonRepeating =
+    candidates.length > 1 && options.lastRouteSignature
+      ? candidates.filter((c) => c.sig !== options.lastRouteSignature)
+      : candidates
+  const pool = nonRepeating.length > 0 ? nonRepeating : candidates
+  const totalWeight = pool.reduce((sum, c) => sum + c.weight, 0)
+  const target = Math.max(0, Math.min(0.9999999, randomFn())) * totalWeight
+  let acc = 0
+  for (const item of pool) {
+    acc += item.weight
+    if (target <= acc) return item.path
+  }
+  return pool[0].path
 }
 
 export const PET_ACTIVITIES: Record<PetActivityId, PetActivitySpec> = {
@@ -325,7 +450,7 @@ export const PET_ACTIVITIES: Record<PetActivityId, PetActivitySpec> = {
     locationLabel: 'Water Dispenser',
     waypointId: 'waterStation',
     yaw: PET_WAYPOINTS.waterStation.yaw ?? Math.PI,
-    idleClip: 'EatDrink',
+    idleClip: 'Drink',
     allowPlayBeat: false,
     weight: 0.9,
   },
@@ -405,4 +530,3 @@ export function pickWeightedNextActivity(
   }
   return pool[pool.length - 1].id
 }
-

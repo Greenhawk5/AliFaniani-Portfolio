@@ -85,6 +85,25 @@ export function LivingCat() {
       publishSnapshot(usePetStore.getState().snapshot.lastFeedback)
     })
 
+    const dispatchActivityCall = (targetActivity: 'eat' | 'drink' | 'sleep' | 'sofa' | 'desk' | 'rug' | 'tree' | 'observe') => {
+      const currentPhase = schedule.syncWithClock(new Date()).phase
+      if (currentPhase === 'sleep' && targetActivity !== 'sleep') {
+        const reaction = stateMachine.triggerInteraction('pet_cat', undefined, Date.now())
+        showFeedback(reaction.message)
+        return
+      }
+      stateMachine.requestActivity(targetActivity, Date.now())
+      schedule.overrideDaytimeActivity(targetActivity, new Date())
+      const msg =
+        targetActivity === 'eat'
+          ? 'Heading over for kibble'
+          : targetActivity === 'drink'
+            ? 'Trotting over for fresh water'
+            : `On her way to ${targetActivity}`
+      publishSnapshot(msg)
+      showFeedback(msg)
+    }
+
     registerActions({
       patCat: () => {
         const reaction = stateMachine.triggerInteraction(
@@ -106,6 +125,9 @@ export function LivingCat() {
         schedule.overrideDaytimeActivity(nextAct, new Date())
         publishSnapshot(reaction.message)
         showFeedback(reaction.message)
+      },
+      callToActivity: (targetActivity) => {
+        dispatchActivityCall(targetActivity)
       },
       refreshSchedule: () => {
         const s = schedule.getSnapshot(new Date())
@@ -129,14 +151,30 @@ export function LivingCat() {
     const grp = catGroupRef.current
     if (!sm || !anim || !grp) return
 
-    sm.step(delta, Date.now())
+    const nowMs = Date.now()
+    const totalDt = Math.min(Math.max(delta, 0), 0.25)
+    let remaining = totalDt
+    while (remaining > 0.0001) {
+      const stepDt = Math.min(remaining, 0.05)
+      sm.step(stepDt, nowMs)
+      remaining -= stepDt
+    }
     const snap = sm.getSnapshot()
     grp.position.set(snap.x, snap.y, snap.z)
     grp.rotation.set(0, snap.yaw, 0)
 
-    const fadeSec = snap.clip === 'Walk' ? 0.25 : snap.clip === 'Sleep' ? 0.55 : 0.38
-    anim.setClip(snap.clip, fadeSec)
-    anim.update(delta, snap.reaction, state.clock.elapsedTime)
+    const fadeSec =
+      snap.jumpPhase !== null
+        ? snap.jumpPhase === 'prepare' || snap.jumpPhase === 'recover'
+          ? 0.14
+          : 0.08
+        : snap.clip === 'Walk'
+          ? 0.24
+          : snap.clip === 'Sleep'
+            ? 0.55
+            : 0.36
+    anim.setClip(snap.clip, fadeSec, snap.clipDurationSec, snap.walkSpeedRatio)
+    anim.update(totalDt, snap.reaction, state.clock.elapsedTime)
   })
 
   return (

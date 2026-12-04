@@ -193,4 +193,5 @@ export const WORKSPACE_CREDITS: readonly AssetCredit[] = [
 
 export const CAT_BED_CREDIT = WORKSPACE_CREDITS.find((c) => c.id === 'cat-bed')!
 export const CAT_MODEL_CREDIT = WORKSPACE_CREDITS.find((c) => c.id === 'cat')!
+export const PET_PROPS_CREDIT = WORKSPACE_CREDITS.find((c) => c.id === 'pet-props')!
 

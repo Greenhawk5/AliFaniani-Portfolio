@@ -101,6 +101,39 @@ export const FRAMING_PROFILES: Record<FocusTarget, FramingTargetProfile> = {
     desktopPos: new THREE.Vector3(3.9, 1.75, -2.1),
     marginRatio: 1.3,
   },
+  catBed: {
+    // Grounded under SocialBoard at [-3.75, 0, 2.60] (outer ~0.62 x 0.57m, sleeping cat ~0.26m tall)
+    target: new THREE.Vector3(-3.75, 0.14, 2.6),
+    viewNormal: new THREE.Vector3(0.84, 0.46, -0.28).normalize(),
+    width: 0.82,
+    height: 0.56,
+    minDist: 1.15,
+    maxDist: 2.35,
+    desktopPos: new THREE.Vector3(-2.38, 0.92, 2.12),
+    marginRatio: 1.32,
+  },
+  foodBowl: {
+    // Elevated twin kibble bowls at [-4.02, 0, 1.82] (stand width ~0.36m, height ~0.15m)
+    target: new THREE.Vector3(-3.98, 0.11, 1.82),
+    viewNormal: new THREE.Vector3(0.82, 0.52, 0.24).normalize(),
+    width: 0.54,
+    height: 0.42,
+    minDist: 0.95,
+    maxDist: 1.95,
+    desktopPos: new THREE.Vector3(-2.85, 0.86, 2.12),
+    marginRatio: 1.35,
+  },
+  waterBowl: {
+    // Gravity water dispenser at [-4.02, 0, 1.38] (basin +X side, jug 0.25m tall)
+    target: new THREE.Vector3(-3.98, 0.13, 1.38),
+    viewNormal: new THREE.Vector3(0.82, 0.52, 0.24).normalize(),
+    width: 0.5,
+    height: 0.44,
+    minDist: 0.95,
+    maxDist: 1.95,
+    desktopPos: new THREE.Vector3(-2.85, 0.88, 1.66),
+    marginRatio: 1.35,
+  },
 }
 
 /**
@@ -249,11 +282,11 @@ export interface OrbitPoseResult {
  * Computes the room-overview camera position and look target from user orbit
  * angles and pinch-zoom multiplier.
  *
- * Vertical pitch convention (consistent with FreeCamRig):
- * - Negative orbitPitch (downward drag, +dy): tilts the camera's view UPWARD
- *   toward the upper walls/ceiling while keeping the camera safely above floor.
- * - Positive orbitPitch (upward drag, -dy): raises the camera and tilts the
- *   view DOWNWARD toward the desk and floor.
+ * Vertical pitch convention (drag direction matches look direction):
+ * - Negative orbitPitch (downward drag, +dy): elevates camera slightly above the
+ *   target and tilts the view DOWNWARD toward the floor.
+ * - Positive orbitPitch (upward drag, -dy): lowers camera cleanly above floor and
+ *   tilts the view UPWARD toward the upper walls and ceiling.
  */
 export function computeOrbitPose(
   anchor: THREE.Vector3,
@@ -272,10 +305,12 @@ export function computeOrbitPose(
   const basePitch = Math.asin(THREE.MathUtils.clamp(baseDelta.y / baseLen, -1, 1))
 
   const curYaw = baseYaw + orbitYaw
-  const pitchFactor = orbitPitch < 0 ? orbitPitch * 0.72 : orbitPitch
-  const curPitch = THREE.MathUtils.clamp(basePitch + pitchFactor, -0.15, 0.85)
+  // Downward drag (orbitPitch < 0) increases orbital elevation angle so we look down at the floor;
+  // upward drag (orbitPitch > 0) lowers camera while raising lookTarget toward ceiling.
+  const pitchOffset = orbitPitch < 0 ? -orbitPitch * 0.85 : -orbitPitch * 0.78
+  const curPitch = THREE.MathUtils.clamp(basePitch + pitchOffset, -0.15, 0.88)
 
-  const lookTargetYOffset = orbitPitch < 0 ? -orbitPitch * 6.5 : -orbitPitch * 1.4
+  const lookTargetYOffset = orbitPitch < 0 ? orbitPitch * 2.4 : orbitPitch * 6.0
   const lookTarget = new THREE.Vector3(
     baseTarget.x,
     baseTarget.y + lookTargetYOffset,

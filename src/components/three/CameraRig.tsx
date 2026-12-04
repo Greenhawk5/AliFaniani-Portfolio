@@ -56,6 +56,14 @@ export function CameraRig() {
     activePointers: new Map<number, { x: number; y: number }>(),
   })
 
+  // Keep GSAP camera focus tweens responsive through temporary GPU/shader frame dips (default 500/33 stalls <2fps)
+  useEffect(() => {
+    gsap.ticker.lagSmoothing(2000, 200)
+    return () => {
+      gsap.ticker.lagSmoothing(500, 33)
+    }
+  }, [])
+
   // Intro animation on initial load
   useEffect(() => {
     const aspect = size.width / Math.max(size.height, 1)
@@ -232,7 +240,8 @@ export function CameraRig() {
         s.dragDistance += Math.hypot(dx, dy)
 
         // Orbit around room center: yaw + pitch
-        // Dragging downward (+dy) tilts camera view upward (orbit angle lowers camera relative to target)
+        // Dragging downward (+dy) lowers camera viewing elevation (looks toward the floor);
+        // dragging upward (-dy) raises camera viewing elevation (looks toward the ceiling).
         s.orbitYaw = THREE.MathUtils.clamp(
           s.orbitYaw - dx * ORBIT_SENSITIVITY,
           -0.6,
@@ -240,8 +249,8 @@ export function CameraRig() {
         )
         s.orbitPitch = THREE.MathUtils.clamp(
           s.orbitPitch - dy * ORBIT_SENSITIVITY * 0.7,
-          -0.35,
-          0.45
+          -0.42,
+          0.38
         )
       }
     }
