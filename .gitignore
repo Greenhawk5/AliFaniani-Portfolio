@@ -16,6 +16,7 @@ Thumbs.db
 backups
 src/3D asset/pet/cat/
 src/3D asset/pet/prop/
-src/3D asset/pet/**/*.zip
-src/3D asset/pet/**/*.blend1
+src/3D asset/**/*.zip
+src/3D asset/**/*.blend1
 src/3D asset/pet/refined/*.glb
+src/3D asset/Workstation/refined/*.glb

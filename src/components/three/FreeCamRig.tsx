@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useUiStore } from '@/stores/uiStore'
 import { useFreecamStore } from '@/stores/freecamStore'
+import { useSettingsStore } from '@/stores/settingsStore'
+import { mapVerticalDragDelta } from './cameraFraming'
 
 // Manual exploration camera. Mounted only while cameraMode === 'free'; the
 // cinematic rig (CameraRig) stands by and resumes exactly where it left off.
@@ -166,10 +168,10 @@ export function FreeCamRig() {
       s.lastX = e.clientX
       s.lastY = e.clientY
       s.dragDistance += Math.hypot(dx, dy)
+      const pitchDelta = mapVerticalDragDelta(dy, useSettingsStore.getState().invertVerticalCamera)
       s.yawTarget -= dx * LOOK_SENSITIVITY
-      // Natural vertical pitch: dragging downward (+dy) rotates view upward (+pitch)
       s.pitchTarget = THREE.MathUtils.clamp(
-        s.pitchTarget + dy * LOOK_SENSITIVITY,
+        s.pitchTarget + pitchDelta * LOOK_SENSITIVITY,
         -PITCH_LIMIT,
         PITCH_LIMIT
       )

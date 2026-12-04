@@ -7,6 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import {
   CAT_BED_CUSHION_SURFACE_Y,
+  CAT_SCALE,
   findVariedWaypointPath,
   findWaypointPath,
   FLOOR_OBSTACLE_BOXES,
@@ -64,7 +65,8 @@ describe('PetStateMachine, Spatial Anchors, Jumps & Cat Rig Integrity', () => {
     // Food station aligns facing North bowl center; Water station uses dedicated Drink clip
     expect(PET_WAYPOINTS.foodStation.z).toBeCloseTo(1.731, 3)
     expect(PET_ACTIVITIES.drink.idleClip).toBe('Drink')
-    expect(PET_WAYPOINTS.sofaSpot.z).toBeCloseTo(2.2, 2)
+    expect(PET_WAYPOINTS.sofaSpot.z).toBeCloseTo(1.965, 3)
+    expect(PET_WAYPOINTS.sofaSpot.x).toBeCloseTo(2.91, 3)
   })
 
   it('connects every station cleanly and keeps floor splines clear of furniture obstacles', () => {
@@ -334,6 +336,156 @@ describe('PetStateMachine, Spatial Anchors, Jumps & Cat Rig Integrity', () => {
       expect(tp.y * 0.0155).toBeLessThan(0.08)
 
       ctrl.dispose()
+    } finally {
+      if (origSelf === undefined) {
+        delete (globalThis as { self?: unknown }).self
+      } else {
+        ;(globalThis as { self?: unknown }).self = origSelf
+      }
+      if (origBitmap === undefined) {
+        delete (globalThis as { createImageBitmap?: unknown }).createImageBitmap
+      } else {
+        ;(globalThis as { createImageBitmap?: unknown }).createImageBitmap = origBitmap
+      }
+    }
+  })
+
+  it('verifies Phase 4-7 GLB geometry cleanup, IdleSit grounding, sofa clearance, and headset cable removal', async () => {
+    await MeshoptDecoder.ready
+    const origSelf = (globalThis as { self?: unknown }).self
+    const origBitmap = (globalThis as { createImageBitmap?: unknown }).createImageBitmap
+    ;(globalThis as { self?: unknown }).self = globalThis
+    ;(globalThis as { createImageBitmap?: unknown }).createImageBitmap = async () => ({
+      width: 1,
+      height: 1,
+      close() {},
+    })
+
+    const parseGlb = async (relPath: string) => {
+      const fullPath = path.resolve(__dirname, '..', relPath)
+      const rawBuf = fs.readFileSync(fullPath)
+      const ab = rawBuf.buffer.slice(rawBuf.byteOffset, rawBuf.byteOffset + rawBuf.byteLength)
+      const loader = new GLTFLoader()
+      loader.setMeshoptDecoder(MeshoptDecoder)
+      return new Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>(
+        (resolve, reject) => loader.parse(ab, '', (g) => resolve(g), reject)
+      )
+    }
+
+    const sampleSkinnedVertices = (root: THREE.Object3D): THREE.Vector3[] => {
+      root.updateMatrixWorld(true)
+      const out: THREE.Vector3[] = []
+      const v = new THREE.Vector3()
+      root.traverse((obj) => {
+        if (!(obj instanceof THREE.SkinnedMesh)) return
+        const pos = obj.geometry.attributes.position
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i)
+          obj.applyBoneTransform(i, v)
+          v.applyMatrix4(obj.matrixWorld)
+          out.push(v.clone())
+        }
+      })
+      return out
+    }
+
+    try {
+      // Phase 7: cat.glb cheek-fur tuft removal preserves body, eyes, whiskers & ear fur
+      const catGltf = await parseGlb('public/models/pet/cat.glb')
+      const meshVertCounts = new Map<string, number>()
+      catGltf.scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          meshVertCounts.set(obj.name, (meshVertCounts.get(obj.name) ?? 0) + obj.geometry.attributes.position.count)
+        }
+      })
+      expect(meshVertCounts.size).toBe(3)
+      expect(meshVertCounts.get('Object_12') ?? 0).toBeGreaterThan(3500)
+      expect(meshVertCounts.get('Object_14') ?? 0).toBeGreaterThan(300)
+      expect(meshVertCounts.get('Object_16') ?? 999).toBeLessThanOrEqual(280)
+
+      // Phase 5: IdleSit grounding at origin (front paws, rear/hips & tail aligned to Y=0)
+      const mixer = new THREE.AnimationMixer(catGltf.scene)
+      const clips = new Map(catGltf.animations.map((c) => [c.name, c]))
+      catGltf.scene.scale.setScalar(CAT_SCALE)
+      catGltf.scene.position.set(0, 0, 0)
+      catGltf.scene.rotation.set(0, 0, 0)
+
+      const idleSitAction = mixer.clipAction(clips.get('IdleSit')!)
+      idleSitAction.play()
+      for (const sampleT of [0, 0.5]) {
+        mixer.setTime(sampleT)
+        const verts = sampleSkinnedVertices(catGltf.scene)
+        let minY = Infinity
+        let frontMinY = Infinity
+        let rearMinY = Infinity
+        let tailMinY = Infinity
+        for (const p of verts) {
+          if (p.y < minY) minY = p.y
+          if (p.x >= -0.05 && p.y < frontMinY) frontMinY = p.y
+          if (p.x < -0.05 && p.x > -0.2 && p.y < rearMinY) rearMinY = p.y
+          if (p.x <= -0.2 && p.y < tailMinY) tailMinY = p.y
+        }
+        expect(minY).toBeGreaterThanOrEqual(-0.002)
+        expect(minY).toBeLessThanOrEqual(0.003)
+        expect(frontMinY).toBeLessThanOrEqual(0.004)
+        expect(rearMinY).toBeLessThanOrEqual(0.004)
+        expect(tailMinY).toBeGreaterThanOrEqual(-0.002)
+        expect(tailMinY).toBeLessThanOrEqual(0.005)
+      }
+
+      // Phase 6: sofaSpot keeps full skinned body + tail on bare South Cushion, clear of backrest & pillow
+      const sofa = PET_WAYPOINTS.sofaSpot
+      catGltf.scene.position.set(sofa.x, sofa.y, sofa.z)
+      catGltf.scene.rotation.set(0, sofa.yaw ?? 0, 0)
+      for (const clipName of ['IdleSit', 'Take 001'] as const) {
+        idleSitAction.stop()
+        const act = mixer.clipAction(clips.get(clipName)!)
+        act.reset().play()
+        mixer.setTime(0.4)
+        const sofaVerts = sampleSkinnedVertices(catGltf.scene)
+        for (const p of sofaVerts) {
+          // Must stay forward of backrest (X = 3.40) and within South Cushion XZ bounds [2.72..3.50, 1.78..2.68]
+          expect(p.x).toBeLessThan(3.4)
+          expect(p.x).toBeGreaterThanOrEqual(2.7)
+          expect(p.z).toBeGreaterThanOrEqual(1.76)
+          expect(p.z).toBeLessThanOrEqual(2.68)
+          // Must avoid throw pillow AABB [3.246..3.494, 2.077..2.523]
+          const hitsPillow = p.x >= 3.246 && p.x <= 3.494 && p.z >= 2.077 && p.z <= 2.523
+          expect(hitsPillow).toBe(false)
+        }
+        act.stop()
+      }
+
+      // Phase 4: EatDrink and Drink reach cleanly into food tray & water basin along -X
+      for (const [wp, clipName] of [
+        [PET_WAYPOINTS.foodStation, 'EatDrink'],
+        [PET_WAYPOINTS.waterStation, 'Drink'],
+      ] as const) {
+        catGltf.scene.position.set(wp.x, wp.y, wp.z)
+        catGltf.scene.rotation.set(0, wp.yaw ?? 0, 0)
+        const act = mixer.clipAction(clips.get(clipName)!)
+        act.reset().play()
+        mixer.setTime(0.5)
+        const eatVerts = sampleSkinnedVertices(catGltf.scene)
+        let minX = Infinity
+        let minY = Infinity
+        for (const p of eatVerts) {
+          if (p.x < minX) minX = p.x
+          if (p.y < minY) minY = p.y
+        }
+        expect(minX).toBeLessThan(-3.94)
+        expect(minY).toBeGreaterThanOrEqual(-0.005)
+        act.stop()
+      }
+
+      // Phase 2: workstation headset.glb has coiled cable + 3.5mm plug removed
+      const headsetGltf = await parseGlb('public/models/workstation/headset.glb')
+      let headsetVerts = 0
+      headsetGltf.scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) headsetVerts += obj.geometry.attributes.position.count
+      })
+      expect(headsetVerts).toBeLessThanOrEqual(43500)
+      expect(headsetVerts).toBeGreaterThan(40000)
     } finally {
       if (origSelf === undefined) {
         delete (globalThis as { self?: unknown }).self

@@ -54,7 +54,7 @@ describe('Workspace Credits System & Pet Integration UI', () => {
     }
   })
 
-  it('places Credits button right-aligned beneath clock pill, hides banner in FreeCam with 15s auto-dismiss, and mounts PetStationModal', () => {
+  it('places Credits left and Clock right in a unified horizontal control group with 15s auto-dismiss and PetStationModal', () => {
     const overlaySrc = fs.readFileSync(
       path.join(ROOT, 'src/components/room/RoomOverlay.tsx'),
       'utf8'
@@ -70,13 +70,17 @@ describe('Workspace Credits System & Pet Integration UI', () => {
       'utf8'
     )
 
-    // Clock + Credits share a right-aligned vertical stack (flush right edges) directly under top-20 right-4 md:right-6
-    expect(overlaySrc).toContain('flex-col items-end gap-1.5')
-    expect(overlaySrc).toContain('aria-label="Open 3D asset credits"')
+    // Unified horizontal control group: Credits appears before Clock in source order inside inline-flex row
+    const creditsIdx = overlaySrc.indexOf('aria-label="Open 3D asset credits"')
+    const clockIdx = overlaySrc.indexOf('aria-label="Open time settings"')
+    expect(creditsIdx).toBeGreaterThan(-1)
+    expect(clockIdx).toBeGreaterThan(creditsIdx)
+    expect(overlaySrc).toContain('role="group"')
+    expect(overlaySrc).toContain('inline-flex items-center gap-1 rounded-full')
     // Bottom instruction banner auto-dismisses after 15s display window and stays hidden in Free Cam
     expect(overlaySrc).toContain('HINT_AUTO_DISMISS_MS = 15_000')
     expect(overlaySrc).toContain("cameraMode !== 'free'")
-    // Mobile landscape banner sits safely below clock + credits pill stack
+    // Mobile banner sits safely below clock + credits unified control group
     expect(overlaySrc).toContain('top-[9.75rem]')
 
     // Modals mounted & Escape-handled in Layout

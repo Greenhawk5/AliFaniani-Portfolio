@@ -5,6 +5,7 @@ import {
   calculateFitDistance,
   calculateResponsiveFraming,
   computeOrbitPose,
+  mapVerticalDragDelta,
   FRAMING_PROFILES,
   ROOM_BOUNDS_MIN,
   ROOM_BOUNDS_MAX,
@@ -13,6 +14,7 @@ import {
 } from '../src/components/three/cameraFraming'
 import { resolveFreeCamPosition } from '../src/components/three/FreeCamRig'
 import { useFreecamStore } from '../src/stores/freecamStore'
+import { useSettingsStore } from '../src/stores/settingsStore'
 import { AdminSwitch } from '../src/admin/ui/form-controls'
 
 describe('3D Room Responsive Camera Architecture & Framing System', () => {
@@ -450,6 +452,77 @@ describe('3D Room Responsive Camera Architecture & Framing System', () => {
       const yawed = computeOrbitPose(BASE_POS, BASE_TARGET, -0.5, 0, 1.0)
       expect(yawed.cameraPos.x).toBeLessThan(rest.cameraPos.x)
       expect(yawed.cameraPos.y).toBeCloseTo(rest.cameraPos.y, 4)
+    })
+  })
+
+  describe('Phase 3 — Centralized Invert Vertical Camera Modes (Normal vs Inverted)', () => {
+    it('drives both CameraRig orbit view and FreeCam look pitch in Normal vs Inverted modes for identical displacement', () => {
+      const SENSITIVITY = 0.0035 * 0.7
+      const FREE_SENSITIVITY = 0.0032
+      const rest = computeOrbitPose(BASE_POS, BASE_TARGET, 0, 0, 1.0)
+      const restDir = new THREE.Vector3().subVectors(rest.lookTarget, rest.cameraPos).normalize()
+
+      const dragDownDy = 140
+      const dragUpDy = -140
+
+      // Mode A — Normal (default: invertVerticalCamera = false)
+      const normalDownPitch = mapVerticalDragDelta(dragDownDy, false) * SENSITIVITY
+      const normalUpPitch = mapVerticalDragDelta(dragUpDy, false) * SENSITIVITY
+      const normalDownPose = computeOrbitPose(BASE_POS, BASE_TARGET, 0, normalDownPitch, 1.0)
+      const normalUpPose = computeOrbitPose(BASE_POS, BASE_TARGET, 0, normalUpPitch, 1.0)
+      const normalDownDir = new THREE.Vector3().subVectors(normalDownPose.lookTarget, normalDownPose.cameraPos).normalize()
+      const normalUpDir = new THREE.Vector3().subVectors(normalUpPose.lookTarget, normalUpPose.cameraPos).normalize()
+
+      // Drag DOWN -> Camera looks DOWN toward floor; Drag UP -> Camera looks UP toward ceiling
+      expect(normalDownDir.y).toBeLessThan(restDir.y)
+      expect(normalUpDir.y).toBeGreaterThan(restDir.y)
+
+      // FreeCam YXZ pitch direction with identical displacement in Normal mode
+      const freeNormalDownPitch = mapVerticalDragDelta(dragDownDy, false) * FREE_SENSITIVITY
+      const freeNormalUpPitch = mapVerticalDragDelta(dragUpDy, false) * FREE_SENSITIVITY
+      expect(Math.sin(freeNormalDownPitch)).toBeLessThan(0)
+      expect(Math.sin(freeNormalUpPitch)).toBeGreaterThan(0)
+
+      // Mode B — Inverted (invertVerticalCamera = true)
+      const invDownPitch = mapVerticalDragDelta(dragDownDy, true) * SENSITIVITY
+      const invUpPitch = mapVerticalDragDelta(dragUpDy, true) * SENSITIVITY
+      const invDownPose = computeOrbitPose(BASE_POS, BASE_TARGET, 0, invDownPitch, 1.0)
+      const invUpPose = computeOrbitPose(BASE_POS, BASE_TARGET, 0, invUpPitch, 1.0)
+      const invDownDir = new THREE.Vector3().subVectors(invDownPose.lookTarget, invDownPose.cameraPos).normalize()
+      const invUpDir = new THREE.Vector3().subVectors(invUpPose.lookTarget, invUpPose.cameraPos).normalize()
+
+      // Drag DOWN -> Camera looks UP toward ceiling; Drag UP -> Camera looks DOWN toward floor
+      expect(invDownDir.y).toBeGreaterThan(restDir.y)
+      expect(invUpDir.y).toBeLessThan(restDir.y)
+
+      // FreeCam YXZ pitch direction in Inverted mode
+      const freeInvDownPitch = mapVerticalDragDelta(dragDownDy, true) * FREE_SENSITIVITY
+      const freeInvUpPitch = mapVerticalDragDelta(dragUpDy, true) * FREE_SENSITIVITY
+      expect(Math.sin(freeInvDownPitch)).toBeGreaterThan(0)
+      expect(Math.sin(freeInvUpPitch)).toBeLessThan(0)
+
+      // Horizontal orbit component remains invariant regardless of vertical inversion mode
+      const yawOnlyNormal = computeOrbitPose(BASE_POS, BASE_TARGET, -0.4, normalDownPitch, 1.0)
+      const yawOnlyInv = computeOrbitPose(BASE_POS, BASE_TARGET, -0.4, invDownPitch, 1.0)
+      expect(yawOnlyNormal.cameraPos.x).toBeLessThan(rest.cameraPos.x)
+      expect(yawOnlyInv.cameraPos.x).toBeLessThan(rest.cameraPos.x)
+    })
+
+    it('defaults invertVerticalCamera to false, updates cleanly without clobbering other settings, and resets cleanly', () => {
+      const store = useSettingsStore.getState()
+      store.reset()
+      expect(useSettingsStore.getState().invertVerticalCamera).toBe(false)
+
+      store.setCameraMode('free')
+      store.setTimezoneMode('utc')
+      store.setInvertVerticalCamera(true)
+
+      expect(useSettingsStore.getState().invertVerticalCamera).toBe(true)
+      expect(useSettingsStore.getState().cameraMode).toBe('free')
+      expect(useSettingsStore.getState().timezoneMode).toBe('utc')
+
+      useSettingsStore.getState().reset()
+      expect(useSettingsStore.getState().invertVerticalCamera).toBe(false)
     })
   })
 })

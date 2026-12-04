@@ -279,6 +279,17 @@ export interface OrbitPoseResult {
 }
 
 /**
+ * Maps raw vertical pointer/touch drag delta (+dy = downward screen movement) to
+ * signed vertical pitch displacement (+ = pitch view upward, - = pitch view downward).
+ *
+ * - Normal (invertVerticalCamera = false): drag down -> look down, drag up -> look up.
+ * - Inverted (invertVerticalCamera = true): drag down -> look up, drag up -> look down.
+ */
+export function mapVerticalDragDelta(dy: number, invertVerticalCamera: boolean): number {
+  return invertVerticalCamera ? dy : -dy
+}
+
+/**
  * Computes the room-overview camera position and look target from user orbit
  * angles and pinch-zoom multiplier.
  *

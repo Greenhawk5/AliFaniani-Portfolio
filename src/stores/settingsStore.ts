@@ -12,15 +12,17 @@ interface SettingsState {
   motion: MotionMode
   timezoneMode: TimezoneMode
   cameraMode: CameraMode
+  invertVerticalCamera: boolean
   setQuality: (quality: Quality) => void
   setMotion: (motion: MotionMode) => void
   setTimezoneMode: (timezoneMode: TimezoneMode) => void
   setCameraMode: (cameraMode: CameraMode) => void
+  setInvertVerticalCamera: (invert: boolean) => void
   reset: () => void
 }
 
 export function detectDefaultQuality(): Quality {
-  if (typeof navigator === 'undefined') return 'high'
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'high'
   const nav = navigator as Navigator & { deviceMemory?: number }
   const coarse = window.matchMedia('(pointer: coarse)').matches
   const small = window.innerWidth < 768
@@ -43,16 +45,19 @@ export const useSettingsStore = create<SettingsState>()(
       motion: detectDefaultMotion(),
       timezoneMode: 'local',
       cameraMode: 'default',
+      invertVerticalCamera: false,
       setQuality: (quality) => set({ quality }),
       setMotion: (motion) => set({ motion }),
       setTimezoneMode: (timezoneMode) => set({ timezoneMode }),
       setCameraMode: (cameraMode) => set({ cameraMode }),
+      setInvertVerticalCamera: (invertVerticalCamera) => set({ invertVerticalCamera }),
       reset: () =>
         set({
           quality: detectDefaultQuality(),
           motion: detectDefaultMotion(),
           timezoneMode: 'local',
           cameraMode: 'default',
+          invertVerticalCamera: false,
         }),
     }),
     {
@@ -62,6 +67,7 @@ export const useSettingsStore = create<SettingsState>()(
         motion: s.motion,
         timezoneMode: s.timezoneMode,
         cameraMode: s.cameraMode,
+        invertVerticalCamera: s.invertVerticalCamera,
       }),
     }
   )

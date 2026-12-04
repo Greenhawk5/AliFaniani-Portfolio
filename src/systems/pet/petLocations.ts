@@ -112,7 +112,7 @@ export function yawFacingPoint(fromX: number, fromZ: number, toX: number, toZ: n
 
 /**
  * Calibrated room waypoints aligned against measured Three.js furniture & bowl coordinates.
- * Nose reaches ~0.21m in EatDrink and ~0.23m in Drink ahead of Lumi's pivot along local +X.
+ * Nose reaches ~0.203m in EatDrink (tray height 0.150m) and ~0.253m in Drink (rim height 0.114m).
  */
 export const PET_WAYPOINTS: Record<WaypointId, PetWaypoint> = {
   bedMount: {
@@ -131,16 +131,16 @@ export const PET_WAYPOINTS: Record<WaypointId, PetWaypoint> = {
   },
   foodStation: {
     id: 'foodStation',
-    x: -3.81,
+    x: -3.79,
     y: 0,
-    z: 1.731, // Aligned to North bowl center [-4.021, 1.731], front paws clear of tray edge
+    z: 1.731, // Aligned to North bowl center [-4.021, 1.731]; muzzle & chest clear 0.150m tray edge
     yaw: Math.PI,
   },
   waterStation: {
     id: 'waterStation',
-    x: -3.735,
+    x: -3.71,
     y: 0,
-    z: 1.3805, // Aligned to water dispenser basin [-3.961, 1.381]
+    z: 1.3805, // Aligned to water dispenser basin [-3.961, 1.381]; neck & jaw clear 0.114m outer lip
     yaw: Math.PI,
   },
   hubWest: {
@@ -216,16 +216,16 @@ export const PET_WAYPOINTS: Record<WaypointId, PetWaypoint> = {
   },
   sofaApproach: {
     id: 'sofaApproach',
-    x: 2.32,
+    x: 2.28,
     y: 0.025,
-    z: 2.18, // Open rug lane directly in front of bare South sofa cushion
+    z: 1.96, // Open rug lane directly in front of clear center-south sofa cushion spot
   },
   sofaSpot: {
     id: 'sofaSpot',
-    x: 3.06,
+    x: 2.91,
     y: 0.65,
-    z: 2.2, // Clear bare South cushion (blanket covers North Z<=1.58, throw pillow behind at X=3.37)
-    yaw: yawFacingPoint(3.06, 2.2, 0.9, 1.85),
+    z: 1.965, // Bare South cushion forward of backrest (X=3.40) and North of throw pillow (Z>=2.08) with tail clear inside cushion
+    yaw: yawFacingPoint(2.91, 1.965, 1.0, 1.82),
     elevated: true,
   },
 }

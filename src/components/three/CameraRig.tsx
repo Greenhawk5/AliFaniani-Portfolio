@@ -10,6 +10,7 @@ import {
   INTRO_POS,
   calculateResponsiveFraming,
   computeOrbitPose,
+  mapVerticalDragDelta,
 } from './cameraFraming'
 
 const _dir = new THREE.Vector3()
@@ -239,16 +240,15 @@ export function CameraRig() {
         s.lastY = e.clientY
         s.dragDistance += Math.hypot(dx, dy)
 
-        // Orbit around room center: yaw + pitch
-        // Dragging downward (+dy) lowers camera viewing elevation (looks toward the floor);
-        // dragging upward (-dy) raises camera viewing elevation (looks toward the ceiling).
+        // Orbit around room center: yaw + pitch driven by centralized Invert Vertical Camera setting
+        const pitchDelta = mapVerticalDragDelta(dy, useSettingsStore.getState().invertVerticalCamera)
         s.orbitYaw = THREE.MathUtils.clamp(
           s.orbitYaw - dx * ORBIT_SENSITIVITY,
           -0.6,
           0.85
         )
         s.orbitPitch = THREE.MathUtils.clamp(
-          s.orbitPitch - dy * ORBIT_SENSITIVITY * 0.7,
+          s.orbitPitch + pitchDelta * ORBIT_SENSITIVITY * 0.7,
           -0.42,
           0.38
         )

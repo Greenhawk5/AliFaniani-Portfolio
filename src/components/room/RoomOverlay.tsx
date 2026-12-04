@@ -196,7 +196,7 @@ export function RoomOverlay() {
               initial={{ opacity: 0, y: -12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12 }}
-              className="pointer-events-auto absolute top-[max(4.75rem,calc(env(safe-area-inset-top)+3.5rem))] left-[max(1rem,env(safe-area-inset-left))] sm:top-auto sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 flex items-center gap-2.5 rounded-full border border-edge-2 bg-panel/85 py-1.5 pr-1.5 pl-4 backdrop-blur-md shadow-2xl"
+              className="pointer-events-auto absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 flex items-center gap-2.5 rounded-full border border-edge-2 bg-panel/85 py-1.5 pr-1.5 pl-4 backdrop-blur-md shadow-2xl"
             >
               <p className="text-xs font-mono text-accent whitespace-nowrap">Free Cam</p>
               <button
@@ -211,28 +211,42 @@ export function RoomOverlay() {
         )}
       </AnimatePresence>
 
-      <div className="pointer-events-none absolute top-20 right-4 flex flex-col items-end gap-1.5 md:right-6">
-        <button
-          onClick={toggleSettings}
-          className="pointer-events-auto flex items-center gap-2 rounded-full border border-edge-2 bg-panel/80 px-3.5 py-2 backdrop-blur-md transition-colors hover:border-accent/40 cursor-pointer"
-          aria-label="Open time settings"
-        >
-          <ClockIcon className="h-3.5 w-3.5 text-accent" />
-          <span className="font-mono text-xs text-frost">{clock}</span>
-          <span className="font-mono text-[9px] tracking-widest text-mist uppercase">
-            {timeMode === 'simulation' ? timeOfDayLabel(simulationHours) : timezoneMode}
-          </span>
-        </button>
+      <div
+        role="group"
+        aria-label="Room utilities and time"
+        className="pointer-events-none absolute top-20 right-4 md:right-6"
+      >
+        <div className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-edge-2/90 bg-panel/80 p-1 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)] backdrop-blur-md">
+          <button
+            type="button"
+            onClick={toggleCredits}
+            className="group inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-mist uppercase transition-colors hover:bg-panel-2/85 hover:text-frost active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60"
+            aria-label="Open 3D asset credits"
+          >
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-accent/65 transition-all group-hover:bg-accent group-hover:shadow-[0_0_8px_rgba(57,255,139,0.75)]"
+            />
+            <span>Credits</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={toggleCredits}
-          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-edge-2 bg-panel/80 px-3 py-1 font-mono text-[10px] tracking-[0.16em] text-mist uppercase backdrop-blur-md transition-colors hover:border-accent/40 hover:text-accent cursor-pointer"
-          aria-label="Open 3D asset credits"
-        >
-          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent/70" />
-          Credits
-        </button>
+          <span aria-hidden="true" className="h-4 w-px shrink-0 bg-edge-2/80" />
+
+          <button
+            type="button"
+            onClick={toggleSettings}
+            className="inline-flex items-center gap-2 rounded-full border border-edge/70 bg-abyss/65 px-3 py-1.5 transition-colors hover:border-accent/40 hover:bg-panel-2/90 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60"
+            aria-label="Open time settings"
+          >
+            <ClockIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
+            <span className="font-mono text-xs font-medium tracking-tight text-frost tabular-nums">
+              {clock}
+            </span>
+            <span className="font-mono text-[9px] tracking-[0.16em] text-mist/90 uppercase">
+              {timeMode === 'simulation' ? timeOfDayLabel(simulationHours) : timezoneMode}
+            </span>
+          </button>
+        </div>
       </div>
 
       <AnimatePresence>

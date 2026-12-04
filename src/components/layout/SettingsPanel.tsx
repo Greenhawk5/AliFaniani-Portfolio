@@ -54,6 +54,8 @@ export function SettingsPanel() {
   const setTimezoneMode = useSettingsStore((s) => s.setTimezoneMode)
   const cameraMode = useSettingsStore((s) => s.cameraMode)
   const setCameraMode = useSettingsStore((s) => s.setCameraMode)
+  const invertVerticalCamera = useSettingsStore((s) => s.invertVerticalCamera)
+  const setInvertVerticalCamera = useSettingsStore((s) => s.setInvertVerticalCamera)
 
   const reset = useSettingsStore((s) => s.reset)
 
@@ -214,6 +216,38 @@ export function SettingsPanel() {
                   Free Cam swaps the cinematic camera for manual exploration: drag to look,
                   WASD to move, Q/E for down and up, Shift to speed up.
                 </p>
+
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-edge bg-abyss px-3.5 py-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-frost">Invert Vertical Camera</div>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-mist/70">
+                      Reverse vertical mouse and touch camera movement.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={invertVerticalCamera}
+                    aria-label="Invert Vertical Camera"
+                    onClick={() => setInvertVerticalCamera(!invertVerticalCamera)}
+                    className={cn(
+                      'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70',
+                      invertVerticalCamera
+                        ? 'border-accent/60 bg-accent/20 shadow-[0_0_16px_-4px_rgba(57,255,139,0.55)]'
+                        : 'border-edge-2 bg-panel-2'
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'inline-block h-4 w-4 rounded-full transition-transform duration-200',
+                        invertVerticalCamera
+                          ? 'translate-x-5.5 bg-accent'
+                          : 'translate-x-1 bg-mist'
+                      )}
+                    />
+                  </button>
+                </div>
               </section>
             </div>
 
