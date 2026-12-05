@@ -219,21 +219,6 @@ export function RoomOverlay() {
         <div className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-edge-2/90 bg-panel/80 p-1 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)] backdrop-blur-md">
           <button
             type="button"
-            onClick={toggleCredits}
-            className="group inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-mist uppercase transition-colors hover:bg-panel-2/85 hover:text-frost active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60"
-            aria-label="Open 3D asset credits"
-          >
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 rounded-full bg-accent/65 transition-all group-hover:bg-accent group-hover:shadow-[0_0_8px_rgba(57,255,139,0.75)]"
-            />
-            <span>Credits</span>
-          </button>
-
-          <span aria-hidden="true" className="h-4 w-px shrink-0 bg-edge-2/80" />
-
-          <button
-            type="button"
             onClick={toggleSettings}
             className="inline-flex items-center gap-2 rounded-full border border-edge/70 bg-abyss/65 px-3 py-1.5 transition-colors hover:border-accent/40 hover:bg-panel-2/90 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60"
             aria-label="Open time settings"
@@ -245,6 +230,21 @@ export function RoomOverlay() {
             <span className="font-mono text-[9px] tracking-[0.16em] text-mist/90 uppercase">
               {timeMode === 'simulation' ? timeOfDayLabel(simulationHours) : timezoneMode}
             </span>
+          </button>
+
+          <span aria-hidden="true" className="h-4 w-px shrink-0 bg-edge-2/80" />
+
+          <button
+            type="button"
+            onClick={toggleCredits}
+            className="group inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-mist uppercase transition-colors hover:bg-panel-2/85 hover:text-frost active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60"
+            aria-label="Open 3D asset credits"
+          >
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-accent/65 transition-all group-hover:bg-accent group-hover:shadow-[0_0_8px_rgba(57,255,139,0.75)]"
+            />
+            <span>Credits</span>
           </button>
         </div>
       </div>

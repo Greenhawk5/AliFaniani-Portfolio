@@ -79,7 +79,7 @@ export const CAT_PROFILE = {
 // Normalized world scales verified from GLB bounding measurements
 export const CAT_SCALE = 0.0145
 export const CAT_BED_SCALE = 0.65
-export const CAT_BED_CUSHION_SURFACE_Y = 0.064
+export const CAT_BED_CUSHION_SURFACE_Y = 0.058
 export const FOOD_BOWL_SCALE = 11.0
 export const WATER_BOWL_SCALE = 12.5
 

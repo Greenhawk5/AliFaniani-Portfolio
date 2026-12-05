@@ -478,14 +478,73 @@ describe('PetStateMachine, Spatial Anchors, Jumps & Cat Rig Integrity', () => {
         act.stop()
       }
 
-      // Phase 2: workstation headset.glb has coiled cable + 3.5mm plug removed
+      // Phase 3 (V4): Curled Sleep animation stays compact, grounded across entire breathing loop, and seamless
+      const sleepClip = clips.get('Sleep')
+      expect(sleepClip).toBeDefined()
+      expect(sleepClip!.duration).toBeCloseTo(4, 2)
+      catGltf.scene.position.set(0, 0, 0)
+      catGltf.scene.rotation.set(0, 0, 0)
+      catGltf.scene.scale.setScalar(CAT_SCALE)
+
+      const sleepAction = mixer.clipAction(sleepClip!)
+      sleepAction.reset().play()
+      for (const t of [0, 1, 2, 3, sleepClip!.duration]) {
+        mixer.setTime(t)
+        const sVerts = sampleSkinnedVertices(catGltf.scene)
+        let sMinY = Infinity
+        let sMaxY = -Infinity
+        let sMinX = Infinity
+        let sMaxX = -Infinity
+        let sMinZ = Infinity
+        let sMaxZ = -Infinity
+        for (const p of sVerts) {
+          if (p.y < sMinY) sMinY = p.y
+          if (p.y > sMaxY) sMaxY = p.y
+          if (p.x < sMinX) sMinX = p.x
+          if (p.x > sMaxX) sMaxX = p.x
+          if (p.z < sMinZ) sMinZ = p.z
+          if (p.z > sMaxZ) sMaxZ = p.z
+        }
+        expect(sMinY).toBeGreaterThanOrEqual(-0.002)
+        expect(sMinY).toBeLessThanOrEqual(0.002)
+        expect(sMaxY).toBeLessThan(0.17)
+        expect(sMaxX - sMinX).toBeLessThan(0.34)
+        expect(sMaxZ - sMinZ).toBeLessThan(0.3)
+        expect(Math.abs((sMaxX + sMinX) * 0.5)).toBeLessThan(0.02)
+        expect(Math.abs((sMaxZ + sMinZ) * 0.5)).toBeLessThan(0.02)
+      }
+      // Check chest breathing expansion at inhale peak (t=2s) and seamless loop boundary (t=0 vs t=4s)
+      mixer.setTime(2)
+      catGltf.scene.updateMatrixWorld(true)
+      const chestBone = catGltf.scene.getObjectByName('j_chest_028_39')
+      expect(chestBone).toBeDefined()
+      expect(chestBone!.scale.y).toBeGreaterThan(1.015)
+
+      mixer.setTime(0)
+      const vStart = sampleSkinnedVertices(catGltf.scene)
+      mixer.setTime(sleepClip!.duration)
+      const vEnd = sampleSkinnedVertices(catGltf.scene)
+      let maxLoopDelta = 0
+      for (let i = 0; i < vStart.length; i++) {
+        maxLoopDelta = Math.max(maxLoopDelta, vStart[i].distanceTo(vEnd[i]))
+      }
+      expect(maxLoopDelta).toBeLessThan(0.0005)
+      sleepAction.stop()
+
+      // Phase 1 (V4): workstation headset.glb & Desk config restored verbatim to pre-V3 baseline
+      const deskSrc = fs.readFileSync(
+        path.resolve(__dirname, '..', 'src/components/three/Desk.tsx'),
+        'utf8'
+      )
+      expect(deskSrc).toContain('file="/models/workstation/headset.glb" position={[-0.16, 1.044, -3.23]} size={0.8} rotation={[0, 1.1, 0]}')
       const headsetGltf = await parseGlb('public/models/workstation/headset.glb')
       let headsetVerts = 0
       headsetGltf.scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh) headsetVerts += obj.geometry.attributes.position.count
       })
-      expect(headsetVerts).toBeLessThanOrEqual(43500)
-      expect(headsetVerts).toBeGreaterThan(40000)
+      const headsetSpan = new THREE.Box3().setFromObject(headsetGltf.scene).getSize(new THREE.Vector3())
+      expect(headsetVerts).toBe(46352)
+      expect(Math.max(headsetSpan.x, headsetSpan.y, headsetSpan.z)).toBeCloseTo(1.2043, 3)
     } finally {
       if (origSelf === undefined) {
         delete (globalThis as { self?: unknown }).self

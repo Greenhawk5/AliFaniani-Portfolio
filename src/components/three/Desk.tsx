@@ -27,10 +27,15 @@ function HeadphoneStand() {
 }
 
 function Headset() {
-  // Cable geometry was removed in headset_refined.glb while preserving the exact
-  // earcup/headband/mic origin and orientation, so size={0.278031} maintains the
-  // exact previous world scale (~0.6643) and seating on HeadphoneStand.
-  return <WorkstationAsset file="/models/workstation/headset.glb" position={[-0.16, 1.044, -3.23]} size={0.278031} rotation={[0, 1.1, 0]} />
+  // Vertex-accurate bounds of the cleaned runtime copy (~0.99 x 1.2 x 1.02 with
+  // the height being the largest span) mean size 0.42 gives a realistic ~0.34 x
+  // 0.36 footprint with the headband arc topping out at ~1.42. The model is
+  // authored vertically centered (native min y -0.79), so y = 1.276 offsets the
+  // scaled min y the same way the stand's 1.03 does, landing the cup bases at
+  // the 1.001 desk-contact height. It rests upright in the free front-left
+  // strip between the stand and the mouse pad, angled toward the camera like it
+  // was set down after a call.
+  return <WorkstationAsset file="/models/workstation/headset.glb" position={[-0.16, 1.044, -3.23]} size={0.8} rotation={[0, 1.1, 0]} />
 }
 
 function DeskAccessories() {

@@ -54,7 +54,7 @@ describe('Workspace Credits System & Pet Integration UI', () => {
     }
   })
 
-  it('places Credits left and Clock right in a unified horizontal control group with 15s auto-dismiss and PetStationModal', () => {
+  it('places Clock left and Credits right in a unified horizontal control group with 15s auto-dismiss and PetStationModal', () => {
     const overlaySrc = fs.readFileSync(
       path.join(ROOT, 'src/components/room/RoomOverlay.tsx'),
       'utf8'
@@ -70,11 +70,11 @@ describe('Workspace Credits System & Pet Integration UI', () => {
       'utf8'
     )
 
-    // Unified horizontal control group: Credits appears before Clock in source order inside inline-flex row
-    const creditsIdx = overlaySrc.indexOf('aria-label="Open 3D asset credits"')
+    // Unified horizontal control group: Clock appears before Credits in source order inside inline-flex row
     const clockIdx = overlaySrc.indexOf('aria-label="Open time settings"')
-    expect(creditsIdx).toBeGreaterThan(-1)
-    expect(clockIdx).toBeGreaterThan(creditsIdx)
+    const creditsIdx = overlaySrc.indexOf('aria-label="Open 3D asset credits"')
+    expect(clockIdx).toBeGreaterThan(-1)
+    expect(creditsIdx).toBeGreaterThan(clockIdx)
     expect(overlaySrc).toContain('role="group"')
     expect(overlaySrc).toContain('inline-flex items-center gap-1 rounded-full')
     // Bottom instruction banner auto-dismisses after 15s display window and stays hidden in Free Cam
