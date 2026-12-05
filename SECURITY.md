@@ -27,7 +27,7 @@ Only the latest version deployed to production (`main` branch) is supported.
   send email, consume quotas, or attempt logins. Validate against a local
   runtime instead (`npx wrangler pages dev dist` with a local `.dev.vars`).
 
-## Security model (v2.5.2)
+## Security model (v2.6.0)
 
 ### Authentication & Session Lifecycle
 
@@ -39,7 +39,7 @@ Only the latest version deployed to production (`main` branch) is supported.
 - Sessions are opaque 256-bit random tokens; D1 stores only their SHA-256 hashes,
   so a database compromise cannot be replayed as a valid session.
 - **Strict Inactivity & Ceiling Policy**: Sessions enforce a 15-minute idle
-  inactivity timeout and a 24-hour absolute session ceiling. Expired sessions
+  inactivity timeout and a 12-hour absolute session ceiling. Expired sessions
   are rejected immediately and purged opportunistically from D1.
 - **Session Probe Mode**: Diagnostic monitoring and system health checks use
   `isProbe: true` during session verification, ensuring health polling never
@@ -104,8 +104,6 @@ Only the latest version deployed to production (`main` branch) is supported.
   leak into public client bundles.
 - The system health endpoint exposes strictly boolean configuration indicators
   (`true`/`false`) and never outputs secret values or keys.
-  in a D1 `auth_log` table. Credentials, session tokens, CSRF tokens and
-  secret values are never logged.
 
 ### Secrets
 

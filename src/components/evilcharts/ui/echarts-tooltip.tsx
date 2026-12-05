@@ -103,7 +103,6 @@ export function resolveTooltipPosition(
   position: TooltipPosition,
 ): TooltipComponentOption["position"] {
   if (position === "variable") return undefined;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (point: any, _params: any, _dom: any, _rect: any, size: any) => [point[0] - size.contentSize[0] / 2, 8];
 }
 

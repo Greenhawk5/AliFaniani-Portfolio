@@ -1900,7 +1900,6 @@ export function EChartsAreaChart<TData extends Record<string, unknown>>({
       attributeFilter: ["class"],
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     chart.on("click", (params: any) => {
       const { clickableKeys: clickable, seriesKeys: keys } = live.handlers;
       const p = params as {
@@ -2050,7 +2049,6 @@ export function EChartsAreaChart<TData extends Record<string, unknown>>({
 
     // The native hover still emphasizes whichever element the pointer entered —
     // cancel it whenever it disagrees with the tracker's resolved key.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     chart.on("mouseover", (params: any) => {
       const { enableHoverHighlight: hoverOn, enableHoverReveal: revealOn } = live.handlers;
       if (!hoverOn || revealOn) return;
@@ -2135,7 +2133,6 @@ export function EChartsAreaChart<TData extends Record<string, unknown>>({
       // the throwaway instance and the surviving one renders without it.
       live.hasRevealed = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [renderer]);
 
   // ── Sync ECharts with props/theme/selection — resolve, build, push ────────────

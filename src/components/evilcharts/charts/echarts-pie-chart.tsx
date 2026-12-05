@@ -1033,7 +1033,6 @@ export function EChartsPieChart<TData extends Record<string, unknown>>({
       attributeFilter: ["class"],
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     chart.on("click", (params: any) => {
       const { isClickable, selectedSector: selected, selectSector: select } = live.handlers;
       if (!isClickable) return;
@@ -1056,7 +1055,6 @@ export function EChartsPieChart<TData extends Record<string, unknown>>({
       // the throwaway instance and the surviving one renders without it.
       live.hasRevealed = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [renderer]);
 
   // ── Sync ECharts with props/theme/selection — resolve, build, push ────────────

@@ -103,7 +103,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     const [contentRes, authLogRes, sessionsRes, analyticsRes, mediaRes] = await Promise.allSettled([
       env.DB.prepare('SELECT count(*) as count FROM content').first<{ count: number }>(),
       env.DB.prepare('SELECT count(*) as count FROM auth_log').first<{ count: number }>(),
-      env.DB.prepare('SELECT count(*) as count FROM auth_sessions').first<{ count: number }>(),
+      env.DB.prepare('SELECT count(*) as count FROM sessions').first<{ count: number }>(),
       env.DB.prepare('SELECT count(*) as count FROM page_view_events').first<{ count: number }>(),
       env.DB.prepare('SELECT count(*) as count FROM media_assets').first<{ count: number }>(),
     ])

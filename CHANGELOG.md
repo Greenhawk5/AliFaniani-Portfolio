@@ -5,6 +5,59 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] — 2026-12-05
+
+Feature and maintenance release introducing the Living Workspace with an interactive 3D companion pet (**Lumi**), centralized 3D asset credits and licensing UI, stable 3D room loading lifecycle isolation, centralized vertical camera inversion controls, edge asset caching headers, and comprehensive repository hygiene and audit hardening.
+
+### Added
+
+- **Living Workspace & Interactive 3D Pet ("Lumi") (`src/systems/pet/`, `src/components/three/pet/`, `src/stores/usePetStore.ts`, `public/models/pet/`)**:
+  - Added local-time daily schedule management (`PetScheduleManager`) transitioning between quiet sleeping hours (`21:00–09:00` local time) and active daytime activities (`09:00–21:00` with 60–120m roam cadence and daytime override support).
+  - Implemented obstacle-free locomotion and C1 corner-rounded floor spline routing (`PetStateMachine`, `petLocations.ts`) across calibrated room stations (`bedMount`, `foodStation`, `waterStation`, `sofaSpot`, `deskSpot`, `rugSpot`, `treeBase`) with 5-phase jump UP/DOWN trajectories and furniture bounding-box clearance.
+  - Built `PetAnimationController` wrapping `THREE.AnimationMixer` with smooth crossfade blending, duration-synced one-shot jump clips, and zero-allocation World-UP head glances and ear twitches.
+  - Added Meshopt/WebP-optimized 3D pet models (`cat.glb` with 12 upright-root clips, `cat_bed.glb`, `food_bowl.glb`, `water_bowl.glb`) and interactive R3F components (`LivingCat`, `CatBed`, `FoodWaterStation`).
+  - Added `PetInfoModal` (cat bed inspection, live schedule countdowns, wake/sleep boundaries) and `PetStationModal` (feeding station and water dispenser inspection with "Call Lumi" interactions), mounted in `src/components/layout/Layout.tsx`.
+- **3D Asset Credits & Attribution System (`src/data/credits.ts`, `src/components/room/CreditsModal.tsx`, `NOTICE.md`)**:
+  - Added centralized `WORKSPACE_CREDITS` metadata covering all 14 third-party, original, and UI assets (`pet`, `workstation`, `original`, `ui`) with creator attributions, license badges, modification notes, and Sketchfab/source URLs.
+  - Built accessible `CreditsModal` with category filtering tabs and integrated the unified top-right Clock + Credits control pill in `src/components/room/RoomOverlay.tsx`.
+  - Updated `NOTICE.md` and `src/3D asset/Workstation/Credits/` with attributions for the cat, cat bed, and pet props.
+- **Invert Vertical Camera Control (`src/stores/settingsStore.ts`, `src/components/layout/SettingsPanel.tsx`, `src/components/three/cameraFraming.ts`)**:
+  - Added persisted `invertVerticalCamera` toggle (default `false`) in the Settings drawer and centralized `mapVerticalDragDelta` helper across both `CameraRig` and `FreeCamRig`.
+- **Automated Regression & Integrity Tests (`tests/`)**:
+  - Added `tests/room-loading-lifecycle.test.ts` (4 tests), `tests/pet-schedule.test.ts` (8 tests), `tests/pet-state-machine.test.ts` (9 tests including GLB rig, grounding, sofa clearance, and headset verification), `tests/credits.test.ts` (3 tests), and expanded `tests/3d-room-camera.test.ts` (21 tests), bringing the CI suite to **305 / 305** passing tests across 28 test files.
+
+### Improved
+
+- **3D Room Camera & Framing (`src/components/three/cameraFraming.ts`, `src/components/three/CameraRig.tsx`, `src/components/three/FreeCamRig.tsx`)**:
+  - Added responsive framing profiles for `catBed`, `foodBowl`, and `waterBowl` and refined vertical drag pitch mapping, room hint 15-second auto-dismiss behavior, and mobile banner placement (`top-[9.75rem]`) in `RoomOverlay.tsx`.
+- **Edge Caching Headers (`public/_headers`)**:
+  - Added explicit `Cache-Control` rules for `/fonts/*`, `/draco/*` (1 year immutable), `/icons/*` (`max-age=86400`), and `/models/*` (`max-age=3600, s-maxage=86400, stale-while-revalidate=604800`).
+
+### Fixed
+
+- **3D Room Loading Lifecycle & Decoder Isolation (`src/components/three/Scene.tsx`, `src/components/three/sceneReadiness.ts`, `src/pages/Room.tsx`, `src/components/three/WorkstationAsset.tsx`)**:
+  - Isolated `<Suspense fallback={null}>` inside `<Canvas>` around `<Experience />` and `<HomeReadiness />` so `useGLTF` suspension never propagates to outer route boundaries or hides/unmounts the WebGL canvas.
+  - Added `isSceneProgressComplete` handling both cold network loads and synchronous cached re-entries (`total === 0`), paired with a 4-second readiness safety guard and `useUiStore.getState().setSceneReady(false)` reset on unmount.
+  - Pinned `useGLTF.setDecoderPath('/draco/')` and disabled Draco fallback per-call (`useGLTF(file, false)`) on Meshopt/uncompressed models so drei never requests CSP-blocked external `gstatic.com` decoders.
+- **Workstation Headset Restoration (`public/models/workstation/headset.glb`, `src/components/three/Desk.tsx`)**:
+  - Restored the verified 46,352-vertex `headset.glb` asset and desk positioning.
+- **System Health D1 Session Table Query (`functions/api/admin/system/health.ts`)**:
+  - Corrected the D1 session count query from `FROM auth_sessions` to `FROM sessions` (matching `migrations/0001_init.sql`) while preserving the `tables.auth_sessions` API response field.
+- **Lint & Documentation Accuracy (`src/pages/Contact.tsx`, `src/components/evilcharts/`, `SECURITY.md`, `README.md`)**:
+  - Eliminated all 8 ESLint warnings (extracted `isContactSuccess` dependency in `Contact.tsx` and removed 6 redundant `eslint-disable-next-line` directives in `evilcharts`).
+  - Corrected session absolute lifetime documentation in `SECURITY.md` and `README.md` to reflect the implemented 12-hour ceiling (`functions/lib/sessions.ts`).
+
+### Security & Dependencies
+
+- **Lockfile Security Updates (`package-lock.json`):** Applied non-breaking SemVer updates via `npm audit fix`, eliminating all critical (1) and high (7) advisories and upgrading `zod` (`4.6.7`), `react-router-dom`/`react-router` (`7.18.7`), `vite` (`8.4.1`), `vitest` (`5.1.2`), `eslint` (`10.16.0`), `typescript-eslint` (`8.74.0`), `@gltf-transform/cli` (`4.5.1`), and `sharp` (`0.35.6`); preserved `@gltf-transform/cli@4.5.1` (`^4.4.2`) rather than downgrading to `3.5.1` to keep GLB Meshopt/WebP tooling compatible (4 dev-only moderate advisories remain under `glob`/`minimatch`).
+
+### Maintenance
+
+- **Repository Cleanup & 3D Asset Deduplication**:
+  - Removed Claude-specific workspace configuration (`.claude/launch.json`).
+  - Removed 3 redundant Draco intermediate workstation GLBs (`src/3D asset/Workstation/{chair,headset,mouse}.glb`, byte-identical embedded textures to `public/models/workstation/`), duplicate `src/3D asset/Workstation/Credits/monitor.md`, and superseded `src/3D asset/pet/refined/cat_refined.blend` (preserving `cat_refined_v3.blend`, `cat_bed_refined.blend`, `T Figure.glb`, and all active source models).
+  - Removed 4 orphaned legacy source modules (`src/admin/ui/MiniBars.tsx`, `src/components/ui/Modal.tsx`, `src/components/ui/ProjectArt.tsx`, `src/three/screens/keyboardTexture.ts`) and 4 deprecated/temporary scripts (`scripts/generate-icons.ps1`, `scripts/generate-og-image.ps1`, `scripts/verify-headers.mjs`, `scripts/verify-route-html.mjs`).
+
 ## [2.5.2] — 2026-12-01
 
 Precision maintenance release resolving the Selective Publishing deployment status lifecycle bug and refining the 3D developer room's Social Media Display Board lighting, composition, and platform identification.

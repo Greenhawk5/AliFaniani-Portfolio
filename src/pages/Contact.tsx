@@ -86,8 +86,10 @@ export default function Contact() {
   const turnstileContainerRef = useRef<HTMLDivElement>(null)
   const turnstileWidgetIdRef = useRef<string | null>(null)
 
+  const isContactSuccess = status === 'success'
+
   useEffect(() => {
-    if (!TURNSTILE_SITE_KEY || status === 'success') return
+    if (!TURNSTILE_SITE_KEY || isContactSuccess) return
     let cancelled = false
     const renderTurnstile = () => {
       if (
@@ -133,7 +135,7 @@ export default function Contact() {
         turnstileWidgetIdRef.current = null
       }
     }
-  }, [status === 'success'])
+  }, [isContactSuccess])
 
   const resetTurnstile = () => {
     if (turnstileWidgetIdRef.current && window.turnstile) {

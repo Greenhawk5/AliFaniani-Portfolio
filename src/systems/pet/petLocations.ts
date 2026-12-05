@@ -131,14 +131,14 @@ export const PET_WAYPOINTS: Record<WaypointId, PetWaypoint> = {
   },
   foodStation: {
     id: 'foodStation',
-    x: -3.79,
+    x: -3.85,
     y: 0,
     z: 1.731, // Aligned to North bowl center [-4.021, 1.731]; muzzle & chest clear 0.150m tray edge
     yaw: Math.PI,
   },
   waterStation: {
     id: 'waterStation',
-    x: -3.71,
+    x: -3.77,
     y: 0,
     z: 1.3805, // Aligned to water dispenser basin [-3.961, 1.381]; neck & jaw clear 0.114m outer lip
     yaw: Math.PI,

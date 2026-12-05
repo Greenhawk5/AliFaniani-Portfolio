@@ -17,7 +17,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/status-v2.5.2-39ff8b?style=for-the-badge&labelColor=05060a" alt="Version 2.5.2" />
+  <img src="https://img.shields.io/badge/status-v2.6.0-39ff8b?style=for-the-badge&labelColor=05060a" alt="Version 2.6.0" />
   <img src="https://img.shields.io/badge/license-proprietary-9CA3AF?style=for-the-badge&labelColor=05060a" alt="Proprietary license" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript strict" />
@@ -40,7 +40,7 @@ This repository contains the production source code for my personal developer po
 
 The project is built around a dual-experience architecture:
 1. **A content-first, high-performance static portfolio:** Designed for instant loading, search engines, mobile responsiveness, and accessibility. It intentionally loads zero Three.js, WebGL, or 3D asset code.
-2. **An interactive 3D developer room at `/room`:** A fully realized 3D workspace powered by React Three Fiber, featuring interactive lighting, physical room objects, project showcase screens, day/night cycles, and mobile touch camera controls.
+2. **An interactive 3D developer room at `/room`:** A fully realized 3D workspace powered by React Three Fiber, featuring interactive lighting, physical workstation objects, project and social showcase boards, an autonomous interactive companion cat (**Lumi**), day/night cycles, asset credits inspection, and mobile touch camera controls.
 3. **An integrated, private Admin Control Center at `/admin`:** A full-featured, zero-trust administrative suite managing dynamic content, Cloudflare R2 media storage, selective publishing, live system health diagnostics, first-party privacy-preserving analytics, and notifications.
 
 > **Philosophy:** Deliver an interactive experience that feels like a real digital product, while maintaining strict code isolation, sub-second initial page loads, and enterprise-grade reliability.
@@ -177,18 +177,20 @@ The project is built around a dual-experience architecture:
 
 ---
 
-## ✦ Key Highlights (v2.5.2)
+## ✦ Key Highlights (v2.6.0)
 
 | Feature | Architecture & Implementation |
 |---|---|
 | ⚡ **Performance-First Isolation** | The landing page and public routes ship zero 3D overhead. Three.js, R3F, shaders, and GLB decoders are isolated exclusively to `/room`. |
-| 🧊 **Responsive 3D Room Camera** | Geometry-based dynamic object framing (`box.getSize()`), mobile touch orbit with momentum damping, two-finger pinch-to-zoom, and virtual joystick for freecam mode. |
+| 🐾 **Living Workspace & Lumi Pet** | Autonomous 3D companion cat following a local-time daily schedule (`09:00–21:00` active, `21:00–09:00` sleep), C1 spline pathfinding, 5-phase jumps, and interactive bed/feeding/water stations. |
+| 🧊 **Responsive 3D Room Camera** | Geometry-based dynamic object framing, mobile touch orbit with momentum damping, two-finger pinch-to-zoom, virtual freecam joystick, and centralized vertical-axis inversion. |
 | 🚀 **Selective CMS Publishing** | Multi-item draft promotion interface allowing administrators to choose specific pending changes to deploy rather than forcing an all-or-nothing publish. |
 | 🛡️ **Zero-Trust Diagnostics** | Server-side health probe (`/api/admin/system/health`) measuring real D1 query latency, table counts, KV bindings, R2 accessibility, and secrets posture without leaking credentials. |
 | 📊 **First-Party Analytics** | Privacy-preserving traffic metrics powered by daily rotating salted SHA-256 session hashes (`sha256Hex(ip::ua::date::salt)`). Raw IPs are never stored. |
 | 🖼️ **Cloudflare R2 Media Storage** | Direct asset management with binary magic-byte MIME sniffing (WebP, PNG, JPEG, AVIF), dimension sniffing, atomic upload compensation, and safe deletion checks. |
 | 🔍 **Search & Social SEO Engine** | Verified Google Search Site Name branding (`Ali Faniani`), static SSR HTML shells, JSON-LD `@graph` entities, dynamic D1 edge fallbacks, and automated sitemap synchronization. |
-| 🔒 **Hardened Session Governance** | 15-minute idle inactivity timeout, 24-hour absolute session ceiling, sliding activity refresh, probe-mode verification, CSRF defense-in-depth, and fail-closed Turnstile. |
+| 🔒 **Hardened Session Governance** | 15-minute idle inactivity timeout, 12-hour absolute session ceiling, sliding activity refresh, probe-mode verification, CSRF defense-in-depth, and fail-closed Turnstile. |
+| 📜 **In-Room Asset Attributions** | Centralized credits registry (`src/data/credits.ts` & `NOTICE.md`) exposed via an accessible in-room `Credits` modal with category filtering and source links. |
 | 📱 **Fluid Mobile Typography** | CSS `clamp(2.5rem, 8vw, 4.25rem)` hero typography, natural multi-line wrapping in the Selected Work carousel, and zero horizontal viewport overflows. |
 | ☁️ **Deterministic Sync Pipeline** | Atomic D1 updates trigger a dedicated GitHub Actions workflow that regenerates static snapshots on `main` before firing the Cloudflare Pages deploy hook. |
 
@@ -306,8 +308,9 @@ The `/room` route is an interactive 3D digital developer workstation built with 
 
 A private, single-owner administration suite is built into the site at `/admin`. It is deliberately unlisted: the only intentional entry point is a subtle key icon inside the site's Settings panel, plus the direct URL. It does not appear in navigation, footer, sitemap, or robots.txt, and is served with `X-Robots-Tag: noindex, nofollow, noarchive` and `Cache-Control: no-store`.
 
-The console is hash-routed across nine specialized management surfaces:
+The console is hash-routed across eleven specialized management surfaces:
 - **Overview (`#/overview`):** High-level operational metrics, live content counts, pending publish alerts, deployment status, and 14-day activity pulse.
+- **Notifications (`#/notifications`):** Persistent system and security alert center with priority badges, search, bulk actions, and custom announcements.
 - **Projects (`#/projects`):** Full CRUD for project case studies, custom technology tags, repository links, live demos, and homepage showcase toggles.
 - **Profile (`#/profile`):** Management of biography paragraphs, skill groups, timeline milestones, education, and credentials.
 - **Links (`#/links`):** Management of public social links, external profiles, and contact channels.
@@ -316,7 +319,7 @@ The console is hash-routed across nine specialized management surfaces:
 - **SEO Center (`#/seo`):** Actionable audit dashboard with indexing posture indicators, canonical checks, diagnostic severity checklist, route inspection table, and one-click jump-to-remedy links.
 - **Activity Log (`#/activity`):** Audit trail over `auth_log` with default IP masking, per-session full IP reveal, authoritative edge country (`CF-IPCountry`), and 14-day activity pulse.
 - **Integrations (`#/integrations`):** Real-time status registry across 10 cloud services with observed evidence, failure consequences, and visual publishing architecture.
-- **Settings (`#/settings`):** 5-domain categorized settings (*Account & Session*, *Application & Build*, *Content & Publishing*, *Infrastructure & Bindings*, *Security & Secrets*), copyable version tokens (`v2.5.2`), and safe sign-out workflow.
+- **Settings (`#/settings`):** 5-domain categorized settings (*Account & Session*, *Application & Build*, *Content & Publishing*, *Infrastructure & Bindings*, *Security & Secrets*), copyable version tokens (`v2.6.0`), and safe sign-out workflow.
 
 ---
 
@@ -327,7 +330,7 @@ Security is implemented natively across every layer of the application:
 | Security Domain | Implementation Details |
 |---|---|
 | **Single-Owner Authentication** | Password-only authentication with zero user registration surface. `ADMIN_PASSWORD` is an encrypted Cloudflare secret; comparison is crypto-grade timing-safe. |
-| **Session Lifetime Governance** | Enforces a 15-minute idle inactivity timeout and a 24-hour absolute session ceiling. Expired sessions are rejected and purged opportunistically. |
+| **Session Lifetime Governance** | Enforces a 15-minute idle inactivity timeout and a 12-hour absolute session ceiling. Expired sessions are rejected and purged opportunistically. |
 | **Probe-Mode Protection** | Monitoring and health checks pass `isProbe: true` to prevent diagnostic polling from artificially extending session lifespans. |
 | **CSRF Defense-in-Depth** | Every administrative mutation requires a timing-safe per-session `X-CSRF-Token` in addition to `SameSite=Strict` cookies. |
 | **Cloudflare Turnstile** | Server-enforced, fail-closed Turnstile challenge validation on both admin login and public contact form submissions. |
@@ -359,6 +362,8 @@ Cloudflare D1 is the single source of truth for dynamic portfolio content and au
 4. `0004_auth_log_indexing.sql` — Performance index on `auth_log(ts DESC)`.
 5. `0005_media_assets.sql` — Cloudflare R2 media asset table and reference indices.
 6. `0006_analytics_and_notifications.sql` — Tables for visitor tracking and admin notifications.
+7. `0007_admin_notifications_dismissed.sql` — Support for `dismissed` notification lifecycle state.
+8. `0008_admin_notifications_center.sql` — Read/archive tracking, pinning, custom notifications, priority levels, and deduplication keys.
 
 ---
 
@@ -431,15 +436,15 @@ Cloudflare D1 is the single source of truth for dynamic portfolio content and au
 
 ## ✦ Testing & Quality Assurance
 
-The repository includes comprehensive automated test coverage with **247 passing tests** across 21 test suites:
+The repository includes comprehensive automated test coverage with **305 passing tests** across 28 CI test suites (plus `tests/seo-e2e.test.ts` for full local Wrangler/D1 end-to-end verification):
 
 - **Unit & Schema Validation:** Zod schemas, profile facades, and project store selectors.
-- **Admin Authentication & Sessions:** Timing-safe comparisons, 15-minute idle timeout, 24-hour ceiling, keepalive renewal, CSRF token validation, and IP masking.
+- **Admin Authentication & Sessions:** Timing-safe comparisons, 15-minute idle timeout, 12-hour ceiling, keepalive renewal, CSRF token validation, and IP masking.
 - **System Health Diagnostics (`tests/admin-system-health.test.ts`):** Validates D1 latency reporting, KV/R2 binding detection, zero-trust boolean secrets posture, and probe-mode session protection.
 - **Publishing & Snapshot Pipeline:** Draft overlay promotion, selective publishing, sync dispatch retry, and atomic error handling.
 - **Analytics & Tracking:** Bot detection, device classification, daily session hash rotation, and public stats caching.
 - **Media Management:** Magic-byte MIME detection, dimension sniffing, and deletion reference protection.
-- **3D Room & Responsive Layout:** Camera viewport framing calculations, pitch clamping, and fluid typography scaling.
+- **3D Room, Lumi Pet & Credits (`tests/pet-schedule.test.ts`, `tests/pet-state-machine.test.ts`, `tests/credits.test.ts`, `tests/room-loading-lifecycle.test.ts`):** Camera framing & vertical inversion, loading readiness lifecycle, pet schedule/spline pathfinding/GLB rig integrity, and attribution coverage.
 - **Build Output Verification:** Scans every compiled chunk for forbidden needles, server secrets, and Zod dependencies.
 
 Run the test suite locally:
@@ -481,18 +486,19 @@ AliFaniani-Portfolio/
 │   │   └── systemApi.ts           # System health diagnostics client API
 │   ├── app/                       # App router, providers, and global config
 │   ├── components/                # Reusable UI components & 3D scene elements
-│   ├── data/                      # Route metadata & content facades
+│   ├── data/                      # Route metadata, credits, and content facades
 │   │   └── generated/             # Canonical content.json snapshot
 │   ├── hooks/                     # Custom React hooks (analytics, meta, media)
 │   ├── pages/                     # Route components (Home, About, Projects, Room, etc.)
-│   ├── stores/                    # Zustand stores
-│   ├── three/                     # Three.js scene graph, shaders, and camera rig
+│   ├── stores/                    # Zustand stores (projects, settings, time, ui, pet)
+│   ├── systems/                   # Autonomous pet schedule, state machine, and animation
+│   ├── three/                     # Three.js scene graph, shaders, and screen renderers
 │   └── version.ts                 # Authoritative version constant (generated)
-├── tests/                         # Vitest automated test suite (23 test files)
+├── tests/                         # Vitest automated test suite (29 test files + helpers)
 ├── CHANGELOG.md                   # Chronological release changelog
 ├── LICENSE                        # Proprietary license agreement
-├── NOTICE.md                      # Third-party asset attributions (CC BY 4.0)
-├── package.json                   # Project manifest (v2.5.2)
+├── NOTICE.md                      # Third-party asset attributions (CC BY 4.0 / CC BY-NC-SA 4.0)
+├── package.json                   # Project manifest (v2.6.0)
 ├── README.md                      # Comprehensive project documentation
 ├── SECURITY.md                    # Vulnerability reporting & security model
 └── wrangler.toml                  # Cloudflare Pages & D1/KV/R2 configuration
@@ -503,7 +509,7 @@ AliFaniani-Portfolio/
 ## ✦ License & Attribution
 
 - **Original Source Code & Design:** Copyright © 2026 Ali Faniani. All rights reserved. The original code and design are **proprietary**. Public visibility on GitHub is for inspection, code review, and learning only.
-- **Third-Party 3D Assets:** 3D models used in the `/room` experience are licensed under Creative Commons Attribution ([CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)). Full creator credits and source links are preserved in [`NOTICE.md`](NOTICE.md).
+- **Third-Party 3D Assets:** Third-party 3D models used in the `/room` experience are licensed under Creative Commons ([CC BY 4.0](http://creativecommons.org/licenses/by/4.0/) and [CC BY-NC-SA 4.0](http://creativecommons.org/licenses/by-nc-sa/4.0/)). Full creator credits, source links, and modification notes are preserved in [`NOTICE.md`](NOTICE.md).
 
 ---
 
