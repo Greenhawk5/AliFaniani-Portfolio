@@ -191,7 +191,7 @@ export default function Home() {
               </div>
 
               {/* Horizontal animated icon track without layout shifts */}
-              <div className="relative h-14 w-full sm:h-20 overflow-hidden" aria-hidden="true">
+              <div className="relative h-14 w-full sm:h-20" aria-hidden="true">
                 <div className="absolute top-0 animate-cta-glide motion-reduce:animate-none">
                   <GooExperienceIcon className="h-14 w-14 text-accent drop-shadow-[0_0_12px_rgba(57,255,139,0.35)] transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_24px_rgba(57,255,139,0.6)] sm:h-20 sm:w-20" />
                 </div>

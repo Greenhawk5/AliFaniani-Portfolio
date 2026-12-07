@@ -27,7 +27,7 @@ Only the latest version deployed to production (`main` branch) is supported.
   send email, consume quotas, or attempt logins. Validate against a local
   runtime instead (`npx wrangler pages dev dist` with a local `.dev.vars`).
 
-## Security model (v2.6.0)
+## Security model (v2.6.1)
 
 ### Authentication & Session Lifecycle
 

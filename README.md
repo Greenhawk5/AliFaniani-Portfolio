@@ -17,7 +17,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/status-v2.6.0-39ff8b?style=for-the-badge&labelColor=05060a" alt="Version 2.6.0" />
+  <img src="https://img.shields.io/badge/status-v2.6.1-39ff8b?style=for-the-badge&labelColor=05060a" alt="Version 2.6.1" />
   <img src="https://img.shields.io/badge/license-proprietary-9CA3AF?style=for-the-badge&labelColor=05060a" alt="Proprietary license" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript strict" />
@@ -87,17 +87,21 @@ The project is built around a dual-experience architecture:
 
 <table>
 <tr>
-<td colspan="2" align="center">
+<td colspan="3" align="center">
 <a href="docs/screenshots/3D-Room%20(1).png"><img src="docs/screenshots/3D-Room%20(1).png" alt="3D Developer Room Overview" width="100%" /></a>
 <br /><sub><b>Cinematic Isometric Room Perspective</b><br />Dynamic day/night cycle, neon signage, and mobile touch camera controls</sub>
 </td>
 </tr>
 <tr>
-<td width="50%" align="center">
+<td width="33%" align="center">
+<a href="docs/screenshots/lumi.png"><img src="docs/screenshots/lumi.png" alt="Lumi — Interactive 3D Companion Cat" width="100%" /></a>
+<br /><sub><b>Lumi — 3D Companion Cat</b><br />Autonomous daily schedule, C1 pathfinding, and desk interactions</sub>
+</td>
+<td width="33%" align="center">
 <a href="docs/screenshots/3D-Room%20(3).webp"><img src="docs/screenshots/3D-Room%20(3).webp" alt="Developer Workstation" width="100%" /></a>
 <br /><sub><b>Developer Workstation</b><br />Interactive monitor, RGB PC tower, and peripherals</sub>
 </td>
-<td width="50%" align="center">
+<td width="33%" align="center">
 <a href="docs/screenshots/3D-Room%20(2).webp"><img src="docs/screenshots/3D-Room%20(2).webp" alt="Stylized Scene Details" width="100%" /></a>
 <br /><sub><b>Stylized Scene Elements</b><br />Custom 3D wall shelf, lighting, and ambient assets</sub>
 </td>
@@ -177,7 +181,7 @@ The project is built around a dual-experience architecture:
 
 ---
 
-## ✦ Key Highlights (v2.6.0)
+## ✦ Key Highlights (v2.6.1)
 
 | Feature | Architecture & Implementation |
 |---|---|
@@ -319,7 +323,7 @@ The console is hash-routed across eleven specialized management surfaces:
 - **SEO Center (`#/seo`):** Actionable audit dashboard with indexing posture indicators, canonical checks, diagnostic severity checklist, route inspection table, and one-click jump-to-remedy links.
 - **Activity Log (`#/activity`):** Audit trail over `auth_log` with default IP masking, per-session full IP reveal, authoritative edge country (`CF-IPCountry`), and 14-day activity pulse.
 - **Integrations (`#/integrations`):** Real-time status registry across 10 cloud services with observed evidence, failure consequences, and visual publishing architecture.
-- **Settings (`#/settings`):** 5-domain categorized settings (*Account & Session*, *Application & Build*, *Content & Publishing*, *Infrastructure & Bindings*, *Security & Secrets*), copyable version tokens (`v2.6.0`), and safe sign-out workflow.
+- **Settings (`#/settings`):** 5-domain categorized settings (*Account & Session*, *Application & Build*, *Content & Publishing*, *Infrastructure & Bindings*, *Security & Secrets*), copyable version tokens (`v2.6.1`), and safe sign-out workflow.
 
 ---
 
@@ -498,7 +502,7 @@ AliFaniani-Portfolio/
 ├── CHANGELOG.md                   # Chronological release changelog
 ├── LICENSE                        # Proprietary license agreement
 ├── NOTICE.md                      # Third-party asset attributions (CC BY 4.0 / CC BY-NC-SA 4.0)
-├── package.json                   # Project manifest (v2.6.0)
+├── package.json                   # Project manifest (v2.6.1)
 ├── README.md                      # Comprehensive project documentation
 ├── SECURITY.md                    # Vulnerability reporting & security model
 └── wrangler.toml                  # Cloudflare Pages & D1/KV/R2 configuration

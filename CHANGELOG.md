@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.1] — 2026-12-07
+
+Minor maintenance release fixing a CSS hover-glow clipping issue on the homepage's interactive 3D Room entry card and updating the README visual gallery with Lumi and the latest 3D Room screenshot.
+
+### Fixed
+
+- Resolved a minor CSS hover-glow rendering issue in the homepage's interactive 3D Room entry section (`src/pages/Home.tsx`), ensuring the ambient green glow maintains its intended circular appearance without rectangular clipping.
+- Preserved the original loading animation, horizontal movement, and hover interaction.
+
+### Updated
+
+- Added the Lumi screenshot (`docs/screenshots/lumi.png`) to the README screenshots gallery.
+- Replaced the previous 3D Room screenshot (`docs/screenshots/3D-Room (1).png`) with the latest supplied image.
+
 ## [2.6.0] — 2026-12-05
 
 Feature and maintenance release introducing the Living Workspace with an interactive 3D companion pet (**Lumi**), centralized 3D asset credits and licensing UI, stable 3D room loading lifecycle isolation, centralized vertical camera inversion controls, edge asset caching headers, and comprehensive repository hygiene and audit hardening.
